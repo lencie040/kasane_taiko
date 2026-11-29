@@ -14,6 +14,8 @@
     button{font:inherit;color:inherit;border:1px solid #8d7899;border-radius:12px;background:#302c4b;padding:8px 14px;touch-action:manipulation}
     button:disabled{opacity:.55}
     #pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-height:88px;height:min(132px,34dvh);margin-top:auto}
+    body.middle #pads{order:1;margin-block:auto}
+    body.middle :is(.controls,#status,#counts){order:2}
     #pads button{font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
     #pads button.ka{background:#17354a;color:#a2ddff}#pads button.don{background:#492834;color:#ffac9a}
     #counts{font-variant-numeric:tabular-nums}
@@ -28,7 +30,7 @@
       <button id="stop" type="button" disabled>結果を見る</button>
     </div>
     <p id="status" role="status">スタートを押してください。</p>
-    <p id="counts">タッチ 0回 ／ ポインター 0回</p>
+    <p id="counts">タッチ 0回 ／ ポインター 0回 ／ 取消 0回 ／ 枠外 0回</p>
     <div id="pads" aria-label="入力テスト用パッド">
       <button type="button" class="ka">カ</button>
       <button type="button" class="don" aria-label="左のドン">ドン</button>
@@ -39,9 +41,11 @@
   <script>
     const start=document.querySelector('#start'),stop=document.querySelector('#stop');
     const status=document.querySelector('#status'),counts=document.querySelector('#counts'),pads=document.querySelector('#pads');
-    let audio,active=false,touch=0,pointer=0,cancels=0,displayTimer;
+    const middle=new URLSearchParams(location.search).get('position')==='middle';
+    document.body.classList.toggle('middle',middle);
+    let audio,active=false,touch=0,pointer=0,cancels=0,outside=0,displayTimer;
     const beat=.3;
-    function showCounts(){counts.textContent=`タッチ ${touch}回 ／ ポインター ${pointer}回 ／ 取消 ${cancels}回`;}
+    function showCounts(){counts.textContent=`タッチ ${touch}回 ／ ポインター ${pointer}回 ／ 取消 ${cancels}回 ／ 枠外 ${outside}回`;}
     function clickSound(time,frequency){
       const tone=audio.createOscillator(),gain=audio.createGain();
       tone.frequency.value=frequency;
@@ -55,7 +59,7 @@
       try{
         audio??=new(window.AudioContext||window.webkitAudioContext)();
         await audio.resume();
-        touch=pointer=cancels=0;showCounts();
+        touch=pointer=cancels=outside=0;showCounts();
         const first=audio.currentTime+.15;
         for(let i=0;i<8;i++)clickSound(first+i*beat,i===4?1600:900);
         status.textContent='準備。4拍聞いてから叩いてください。';
@@ -84,6 +88,14 @@
     pads.addEventListener('touchcancel',event=>{
       if(active){cancels+=event.changedTouches.length;showCounts();}
     });
+    document.addEventListener('touchstart',event=>{
+      if(!active)return;
+      const before=outside;
+      for(const contact of event.changedTouches){
+        if(!pads.contains(contact.target)&&!contact.target.closest?.('#start,#stop'))outside++;
+      }
+      if(outside!==before)showCounts();
+    },{capture:true,passive:true});
   </script>
 </body>
 </html>
