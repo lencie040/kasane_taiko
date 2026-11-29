@@ -3833,6 +3833,7 @@ function judge(tg,kind,off,why){
   if(DBG){
     if(kind==='bad')dbg.bad[why||'timing']+=n;
     if(off!=null){dbg.hist.push(Math.round(off));if(dbg.hist.length>8)dbg.hist.shift();}
+    traceTap('judge',{note:Math.round(tg.t),color:chord?'chord':tg.color,kind,why,offset:off==null?null:Math.round(off)});
   }
   addStats(G.st,kind,n,chord,G.base);if(D)addStats(D.st,kind,n,chord,G.base);
   if(chord)for(const st of D?[G.st,D.st]:[G.st]){if(kind==='bad')st.chordMiss++;else st.chordHit++;if(why==='mismatch')st.mismatch++;}
@@ -3886,7 +3887,11 @@ function press(role,t,auto){
   const color=ROLE_COLOR[role];
   G.flash[role]=performance.now();
   const hitSound=playSE(color==='d'?'don':'ka');
-  if(DBG&&hitSound)dbg.sounds++;
+  if(DBG){
+    if(hitSound)dbg.sounds++;
+    dbg.soundState=AC?.state||'–';
+    traceTap('sound',{songTime:Math.round(t),role,scheduled:!!hitSound,audio:dbg.soundState});
+  }
   if(G.openChord&&t>G.openChord.gatherEnd)finalizeChord(G.openChord);
   if(!auto)expireTargets(t);
   if(G.finished)return;
@@ -4184,11 +4189,14 @@ function finishSong(){if(!G||G.finished)return;G.finished=true;if(G.sealLife===0
   if(stamp)fxStamp(stamp);const delay=stamp?2400:900;
   if(D){D.results.push(res);if(D.failCond||D.results.length>=D.dan.songs.length)setTimeout(()=>{if(alive())showDanResult();},delay);else{D.idx++;setTimeout(()=>{if(D&&alive())danInterlude();},delay);}}
   else setTimeout(()=>{if(alive())showResult(res);},delay);}
-function pauseGame(){if(!G||G.match||G.paused||G.finished||!AC)return;G.paused=true;G.pauseAt=performance.now();AC.suspend();
+function pauseGame(){if(!G||G.match||G.paused||G.finished||!AC)return;G.paused=true;G.pauseAt=performance.now();
+  if(DBG)traceTap('pause',{songTime:Math.round(songTime(G.pauseAt)),audio:AC.state});
+  AC.suspend();
   const pb=$('#pauseBtns');pb.innerHTML='';
   pb.append(el('button',{class:'btn primary',onclick:resumeGame},'続ける'));
   if(!D&&!G.streak&&G.sealLife==null)pb.append(el('button',{class:'btn',onclick:()=>{const c=G.chart,pr=G.prac;$('#pause').hidden=true;AC.resume();stopSong();runSong(c,pr);}},G.prac?'区間のはじめから':'はじめから'));
   pb.append(el('button',{class:'btn ghost',onclick:()=>{AC.resume();closeStage();}},D?'段位をやめる':G.streak?'鬼レンチャンをやめる':'曲選択へ戻る'));
+  if(DBG)pb.append(el('button',{class:'btn small',onclick:saveTapTrace},'入力ログを保存'));
   $('#pause').hidden=false;}
 function resumeGame(){if(!G||!G.paused)return;$('#pause').hidden=true;const run=G;let done=false;
   const go=()=>{if(done||!run.paused)return;done=true;run.perfZero+=performance.now()-run.pauseAt;run.paused=false;};
@@ -5473,10 +5481,24 @@ function resetTapDiagnostics(){
   if(!DBG)return;
   dbg={touch:0,pointer:0,outsidePads:0,releases:0,cancels:0,sounds:0,duplicates:0,inputs:0,ignored:0,preRoll:0,noResponse:0,
     judgedNearby:0,outsideWindow:0,delivery:0,maxDelivery:0,hist:[],spikes:[],
-    frameSum:0,frameCount:0,maxFrame:0,outside:[],clock:'–',inputTimes:[],
+    frameSum:0,frameCount:0,maxFrame:0,outside:[],clock:'–',soundState:'–',inputTimes:[],trace:[],
     bad:{miss:0,timing:0,color:0,noise:0,mismatch:0}};
 }
 resetTapDiagnostics();
+function traceTap(event,details){
+  if(dbg.trace.length>=180)dbg.trace.shift();
+  dbg.trace.push({event,...details});
+}
+function saveTapTrace(){
+  const data={version:1,song:G.chart.set.title,course:G.chart.course,offset:S.offset,oldestFirst:S.oldestFirst===true,
+    clock:dbg.clock,win:G.win,summary:{touch:dbg.touch,pointer:dbg.pointer,duplicates:dbg.duplicates,
+      inputs:dbg.inputs,sounds:dbg.sounds,outsidePads:dbg.outsidePads,releases:dbg.releases,cancels:dbg.cancels,
+      maxDelivery:dbg.maxDelivery,maxFrame:Math.round(dbg.maxFrame),bad:dbg.bad},events:dbg.trace};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=el('a',{href:url,download:'kasane-input-log.json'});
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function recordPlayFrame(t,gap){
   dbg.frameSum+=gap;dbg.frameCount++;dbg.maxFrame=Math.max(gap,dbg.maxFrame);
   if(gap>100){dbg.spikes.push(`${Math.round(t)}(${Math.round(gap)})`);if(dbg.spikes.length>5)dbg.spikes.shift();}
@@ -5514,9 +5536,11 @@ const padPress=(role,t)=>{
   const delay=Math.max(0,Math.round(performance.now()-t));
   dbg.delivery=delay;dbg.maxDelivery=Math.max(dbg.maxDelivery,delay);
   dbg.inputTimes.push(st);
+  traceTap('input',{role,songTime:Math.round(st),delay});
   const {judged,roll,bigBoth}=run.st, chord=run.openChord, chordHits=chord?.buf.offs.length;
   const result=press(role,st);
   if(result==='no-target'){
+    traceTap('no-target',{role,songTime:Math.round(st)});
     const first=firstPlayableTime(G);
     if(Number.isFinite(first)&&st<first-G.win.bad)dbg.preRoll++;
     else if(hasJudgedNearby(G,st))dbg.judgedNearby++;
@@ -5552,7 +5576,7 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;left:6px;top:6px;m
     const avg=dbg.frameCount?Math.round(dbg.frameSum/dbg.frameCount):0;box.textContent=[
     `${DBG_TOUCH_ONLY?'Tのみ / ':''}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
     `タップ範囲外 ${dbg.outsidePads} / 指を離した数 ${dbg.releases} / 取消 ${dbg.cancels}`,
-    `打音の再生予約 ${dbg.sounds} / 音声 ${AC?.state||'–'}`,
+    `打音の再生予約 ${dbg.sounds} / 最後の打音時の音声 ${dbg.soundState}`,
     `入力先なし: 判定済みの付近 ${dbg.judgedNearby} / ノーツ範囲外 ${dbg.outsideWindow} / その他 ${dbg.noResponse}`,
     `不可の内訳 期限切れ ${dbg.bad.miss} / タイミング ${dbg.bad.timing} / 色違い ${dbg.bad.color} / 封印 ${dbg.bad.noise} / 同時押し ${dbg.bad.mismatch}`,
     `演奏外 ${dbg.ignored} / 開始前 ${dbg.preRoll} / 到着遅れ ${dbg.delivery}ms（最大 ${dbg.maxDelivery}ms）`,
@@ -5579,6 +5603,14 @@ function stageHitRole(input){
   }
   return padButtons[column].dataset.role;
 }
+function traceStageContact(source,phase,input,t,role){
+  if(!G||G.paused||G.finished||input.target.closest?.('.stage-quit'))return false;
+  const area=pads.contains(input.target)?'pads':input.target===cv?'canvas':'stage';
+  traceTap(source+'-'+phase,{id:input.identifier??input.pointerId,area,role:role??null,
+    x:Math.round(input.clientX),y:Math.round(input.clientY),songTime:Math.round(songTime(t)),
+    delay:Math.max(0,Math.round(performance.now()-t))});
+  return true;
+}
 function playTouchStart(input,role,t,source){
   const {clientX:x,clientY:y}=input;
   // 同じ接触が Pointer Events と Touch Events の両方で届く場合だけ、片方を除く。
@@ -5586,7 +5618,10 @@ function playTouchStart(input,role,t,source){
   const pair=recentTouchStarts.findIndex(hit=>hit.source!==source&&Math.abs(hit.x-x)<=2&&Math.abs(hit.y-y)<=2);
   if(pair>=0){
     recentTouchStarts.splice(pair,1);
-    if(DBG)dbg.duplicates++;
+    if(DBG){
+      dbg.duplicates++;
+      traceTap('duplicate',{source,id:input.identifier??input.pointerId,role,songTime:G?Math.round(songTime(t)):null});
+    }
     return;
   }
   recentTouchStarts.push({source,x,y,t});
@@ -5596,23 +5631,28 @@ stageInput.addEventListener('touchstart',event=>{
   const t=inputTime(event);
   for(const contact of event.changedTouches){
     const role=stageHitRole(contact);
-    if(!role){if(DBG&&G&&!G.paused&&!G.finished)dbg.outsidePads++;continue;}
+    if(DBG&&traceStageContact('touch','start',contact,t,role)&&!role)dbg.outsidePads++;
+    if(!role)continue;
     if(DBG)dbg.touch++;
     event.preventDefault();
     playTouchStart(contact,role,t,'touch');
   }
 },{capture:true,passive:false});
 if(DBG){
-  stageInput.addEventListener('touchend',event=>{
-    if(G&&!G.paused&&!G.finished)dbg.releases+=event.changedTouches.length;
-  },{capture:true,passive:true});
-  stageInput.addEventListener('touchcancel',event=>{
-    if(G&&!G.paused&&!G.finished)dbg.cancels+=event.changedTouches.length;
+  for(const [phase,count] of [['end','releases'],['cancel','cancels']]){
+    stageInput.addEventListener('touch'+phase,event=>{
+      const t=inputTime(event);
+      for(const contact of event.changedTouches)if(traceStageContact('touch',phase,contact,t))dbg[count]++;
+    },{capture:true,passive:true});
+  }
+  for(const phase of ['up','cancel'])stageInput.addEventListener('pointer'+phase,event=>{
+    if(event.pointerType==='touch')traceStageContact('pointer',phase,event,inputTime(event));
   },{capture:true,passive:true});
 }
 stageInput.addEventListener('pointerdown',event=>{
   if(event.button!==0)return;
   const role=stageHitRole(event);
+  if(DBG&&event.pointerType==='touch')traceStageContact('pointer','down',event,inputTime(event),role);
   if(!role)return;
   if(event.pointerType==='touch'){
     if(DBG)dbg.pointer++;
