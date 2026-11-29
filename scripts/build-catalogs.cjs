@@ -1,5 +1,5 @@
 const RestrictedSongs = require('../restricted-songs.js');
-const {readFileSync, writeFileSync} = require('node:fs');
+const {mkdirSync, readFileSync, writeFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {COURSE_ALIAS, norm, parseOsu, guessCourse} = require('../beatmap');
 const {estimateKasaneDifficulty,chartRadarScores,validManualLevel} = require('../difficulty');
@@ -106,9 +106,24 @@ const manifestPath=join(output,'content/manifest.json');
 const manifest=JSON.parse(readFileSync(manifestPath,'utf8'));
 writeFileSync(manifestPath,JSON.stringify({...manifest,excludedSongs:excludedPaths},null,2));
 writeFileSync(join(output,'content/match-catalog.json'),JSON.stringify({format:1,charts:matches}));
-writeFileSync(join(output,'db/catalog.json'),JSON.stringify({format:1,songs,
+const catalog={format:1,songs,
   folders:[...folderMap.values()].map(({id,name,parent})=>({id,name,parent})),
   characters:characters.filter(c=>c.id),
   sealed:{potential:SealedRoute.requiredPotential,life:SealedRoute.life,
     ok:SealedRoute.life-SealedRoute.remaining(SealedRoute.life,'ok'),
-    bad:SealedRoute.life-SealedRoute.remaining(SealedRoute.life,'bad')}}));
+    bad:SealedRoute.life-SealedRoute.remaining(SealedRoute.life,'bad')}};
+writeFileSync(join(output,'db/catalog.json'),JSON.stringify(catalog));
+
+const apiDir=join(output,'db/api/v1');
+mkdirSync(apiDir,{recursive:true});
+const publicSongs=songs.filter(song=>!song.excluded).map(({excluded,...song})=>song);
+const publicFolders=catalog.folders.filter(folder=>!excludedIds.has(folder.id));
+const resources={
+  catalog:{...catalog,songs:publicSongs,folders:publicFolders},
+  songs:{format:1,songs:publicSongs},
+  folders:{format:1,folders:publicFolders},
+  characters:{format:1,characters:catalog.characters},
+};
+for(const [name,data] of Object.entries(resources)){
+  writeFileSync(join(apiDir,name+'.json'),JSON.stringify(data));
+}
