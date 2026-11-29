@@ -5486,7 +5486,7 @@ function resetTapDiagnostics(){
 }
 resetTapDiagnostics();
 function traceTap(event,details){
-  if(dbg.trace.length>=180)dbg.trace.shift();
+  if(dbg.trace.length>=2400)dbg.trace.splice(0,240);
   dbg.trace.push({event,...details});
 }
 function saveTapTrace(){
@@ -5603,6 +5603,18 @@ function stageHitRole(input){
   }
   return padButtons[column].dataset.role;
 }
+function soloTouchTime(run,t,received){
+  if(!run||run.match||run.paused||run.finished||run.auto)return t;
+  const previous=run.touchClock;
+  if(!previous||Math.abs(t-previous.t)>1){run.touchClock={t,received};return t;}
+  // iOS が別々の接触に同じ時刻を付けた場合は、最初の接触からの到着間隔を使う。
+  // 同時押しで一緒に届いた入力の時刻は変更しない。
+  const gap=received-previous.received;
+  if(gap<32)return t;
+  const adjusted=Math.min(received,previous.t+gap);
+  if(DBG)traceTap('timestamp-adjustment',{songTime:Math.round(songTime(t)),adjusted:Math.round(songTime(adjusted)),gap:Math.round(gap)});
+  return adjusted;
+}
 function traceStageContact(source,phase,input,t,role){
   if(!G||G.paused||G.finished||input.target.closest?.('.stage-quit'))return false;
   const area=pads.contains(input.target)?'pads':input.target===cv?'canvas':'stage';
@@ -5625,7 +5637,7 @@ function playTouchStart(input,role,t,source){
     return;
   }
   recentTouchStarts.push({source,x,y,t});
-  padPress(role,t);
+  padPress(role,soloTouchTime(G,t,performance.now()));
 }
 stageInput.addEventListener('touchstart',event=>{
   const t=inputTime(event);
