@@ -1333,7 +1333,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
         <div class="setting"><label for="setOffset">オフセット</label><div class="inline"><input id="setOffset" type="range" min="-150" max="150" step="1"><output id="outOffset"></output></div><div class="help">音が遅れて聞こえるときは ＋ に。リザルトに出る平均ズレを目安にしてください。</div></div>
         <div class="setting">
           <label class="switch"><input id="setOldestFirst" type="checkbox" aria-describedby="oldestHelp"> 古いノーツを優先</label>
-          <div id="oldestHelp" class="help">ソロ演奏で古いノーツを優先します。スマホでは、古い単音が可の範囲を過ぎている場合、次の単音が同色で可の範囲内ならそちらを判定します。</div>
+          <div id="oldestHelp" class="help">ソロ演奏で古いノーツを優先します。スマホでは、密集した異色の並びで手前の単音を過ぎた場合などに、次の単音がタップと同色で可の範囲内ならそちらを判定します。</div>
         </div>
         <div class="setting"><label for="setMusic">曲の音量</label><div class="inline"><input id="setMusic" type="range" min="0" max="1" step="0.05"><output id="outMusic"></output></div></div>
         <div class="setting"><label for="setSe">太鼓の音量</label><div class="inline"><input id="setSe" type="range" min="0" max="1" step="0.05"><output id="outSe"></output></div></div>
@@ -1407,7 +1407,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="beatmap.js?v=sealed"></script>
 <script src="difficulty.js?v=color-technique"></script>
 <script src="restricted-songs.js?v=1"></script>
-<script src="multiplayer-rules.js?v=solo-touch-oldest"></script>
+<script src="multiplayer-rules.js?v=solo-touch-oldest-color"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="multiplayer-peer.js?v=opponent-lane"></script>
 <script src="match-config.js"></script>

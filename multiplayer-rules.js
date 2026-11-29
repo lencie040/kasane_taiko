@@ -105,13 +105,18 @@ const TaikoMatchRules = (() => {
       if(offset>win.bad)break;
       if(target.judged||target.t<=after||offset< -win.bad)continue;
       if(!oldest){
-        if(!touchColor||target.type!=='single'||offset>=-win.ok)return target;
+        if(!touchColor||target.type!=='single'||offset>=0||
+          (target.color===touchColor&&offset>=-win.ok))return target;
         oldest=target;
         continue;
       }
-      // 古い単音がもう可にならない場合、次の判定可能な同色の単音に入力を渡す。
       if(target.type!=='single'||offset>win.ok)break;
-      if(offset>=-win.ok)return target.color===touchColor?target:oldest;
+      if(offset>=-win.ok){
+        // 密集した異色の列では、手前の単音を過ぎたカッ／ドンを次の同色に渡す。
+        const gap=target.t-oldest.t,late=t-oldest.t;
+        const nextInStream=gap<=125&&late>=Math.max(12,gap/4);
+        return target.color===touchColor&&(late>win.ok||nextInStream)?target:oldest;
+      }
     }
     return oldest;
   }

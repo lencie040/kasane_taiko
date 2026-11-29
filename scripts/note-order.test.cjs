@@ -33,11 +33,26 @@ test('oldest-first touch play retains playable older notes, chords, and genuine 
   const first={t:447,type:'single',color:'d'};
   const later={t:522,type:'single',color:'k'};
   const run={targets:[first,later],win:WIN_HARD,cursor:0};
-  assert.equal(oldestTarget(run,522,-Infinity,'k'),first);
+  assert.equal(oldestTarget(run,522,-Infinity,'d'),first);
   assert.equal(oldestTarget(run,549,-Infinity,'d'),first);
   run.targets=[first,{t:510,type:'chord'},later];
   assert.equal(oldestTarget(run,549,-Infinity,'k'),first);
   assert.equal(oldestTarget(run,549,first.t,'k'),run.targets[1]);
+});
+
+test('oldest-first touch play does not give the next rim hit to a late drum note',()=>{
+  for(const [firstTime,tapTime] of [[1647,1688],[2847,2888],[6447,6471],[7647,7672]]){
+    const first={t:firstTime,type:'single',color:'d'};
+    const next={t:firstTime+75,type:'single',color:'k'};
+    const run={targets:[first,next],win:WIN_HARD,cursor:0};
+    assert.equal(oldestTarget(run,tapTime,-Infinity,'k'),next);
+    assert.equal(oldestTarget(run,tapTime,-Infinity,'d'),first);
+  }
+  const first={t:1000,type:'single',color:'d'};
+  const near={t:1075,type:'single',color:'k'};
+  const far={t:1140,type:'single',color:'k'};
+  assert.equal(oldestTarget({targets:[first,near],win:WIN_HARD,cursor:0},1008,-Infinity,'k'),first);
+  assert.equal(oldestTarget({targets:[first,far],win:WIN_HARD,cursor:0},1070,-Infinity,'k'),first);
 });
 
 test('solo mobile early taps can reach the next matching note in a dense run',()=>{
