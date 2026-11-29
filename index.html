@@ -3884,7 +3884,9 @@ function press(role,t,auto){
   }
   trySealedTransition(t);
   const color=ROLE_COLOR[role];
-  G.flash[role]=performance.now();playSE(color==='d'?'don':'ka');
+  G.flash[role]=performance.now();
+  const hitSound=playSE(color==='d'?'don':'ka');
+  if(DBG&&hitSound)dbg.sounds++;
   if(G.openChord&&t>G.openChord.gatherEnd)finalizeChord(G.openChord);
   if(!auto)expireTargets(t);
   if(G.finished)return;
@@ -4437,6 +4439,11 @@ function layoutStage(){
   }
   lastStageDraw=-Infinity;computeLayout();
   view.canvasLeft=r.left;view.canvasTop=r.top;
+  if(!pads.hidden){
+    // スマホではレーンと判定数の下にある余白でも、パッドと同じ列で叩ける。
+    const laneBottom=view.L?view.L.top+view.L.fieldH+view.opponentSpace+view.countH+8:0;
+    view.padHitTop=Math.min(view.padTop-36,r.top+Math.max(view.H/2,laneBottom));
+  }
   view.falling=G&&fallingPlay()?fallingLayout():null;
 }
 function computeLayout(){const W=view.W,H=view.H;const gw=clamp(W*.4,130,440);
@@ -5464,7 +5471,7 @@ const DBG=touchDiagnostics.has('debug'),DBG_TOUCH_ONLY=DBG&&touchDiagnostics.get
 let dbg;
 function resetTapDiagnostics(){
   if(!DBG)return;
-  dbg={touch:0,pointer:0,duplicates:0,inputs:0,ignored:0,preRoll:0,noResponse:0,
+  dbg={touch:0,pointer:0,outsidePads:0,releases:0,cancels:0,sounds:0,duplicates:0,inputs:0,ignored:0,preRoll:0,noResponse:0,
     judgedNearby:0,outsideWindow:0,delivery:0,maxDelivery:0,hist:[],spikes:[],
     frameSum:0,frameCount:0,maxFrame:0,outside:[],clock:'–',inputTimes:[],
     bad:{miss:0,timing:0,color:0,noise:0,mismatch:0}};
@@ -5544,6 +5551,8 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;left:6px;top:6px;m
     else if(G)delete dbg.denseSummary;
     const avg=dbg.frameCount?Math.round(dbg.frameSum/dbg.frameCount):0;box.textContent=[
     `${DBG_TOUCH_ONLY?'Tのみ / ':''}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
+    `タップ範囲外 ${dbg.outsidePads} / 指を離した数 ${dbg.releases} / 取消 ${dbg.cancels}`,
+    `打音の再生予約 ${dbg.sounds} / 音声 ${AC?.state||'–'}`,
     `入力先なし: 判定済みの付近 ${dbg.judgedNearby} / ノーツ範囲外 ${dbg.outsideWindow} / その他 ${dbg.noResponse}`,
     `不可の内訳 期限切れ ${dbg.bad.miss} / タイミング ${dbg.bad.timing} / 色違い ${dbg.bad.color} / 封印 ${dbg.bad.noise} / 同時押し ${dbg.bad.mismatch}`,
     `演奏外 ${dbg.ignored} / 開始前 ${dbg.preRoll} / 到着遅れ ${dbg.delivery}ms（最大 ${dbg.maxDelivery}ms）`,
@@ -5561,8 +5570,8 @@ function stageHitRole(input){
   const node=input.target;
   if(fallingPlay())return node===cv||node===stageInput?fallingTouchRole(input):undefined;
   if(pads.hidden)return;
-  if(!pads.contains(node)&&node!==cv&&node!==stageInput)return;
-  if(!view.padCenters||input.clientY<view.padTop-36)return;
+  if(!pads.contains(node)&&((node!==cv&&node!==stageInput)||input.clientY<view.padHitTop))return;
+  if(!view.padCenters)return;
   // 複数指の接触は、それぞれの実座標を表示中の4列に対応させる。
   let column=0;
   for(let i=1;i<view.padCenters.length;i++){
@@ -5587,12 +5596,20 @@ stageInput.addEventListener('touchstart',event=>{
   const t=inputTime(event);
   for(const contact of event.changedTouches){
     const role=stageHitRole(contact);
-    if(!role)continue;
+    if(!role){if(DBG&&G&&!G.paused&&!G.finished)dbg.outsidePads++;continue;}
     if(DBG)dbg.touch++;
     event.preventDefault();
     playTouchStart(contact,role,t,'touch');
   }
 },{capture:true,passive:false});
+if(DBG){
+  stageInput.addEventListener('touchend',event=>{
+    if(G&&!G.paused&&!G.finished)dbg.releases+=event.changedTouches.length;
+  },{capture:true,passive:true});
+  stageInput.addEventListener('touchcancel',event=>{
+    if(G&&!G.paused&&!G.finished)dbg.cancels+=event.changedTouches.length;
+  },{capture:true,passive:true});
+}
 stageInput.addEventListener('pointerdown',event=>{
   if(event.button!==0)return;
   const role=stageHitRole(event);
