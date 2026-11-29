@@ -1333,7 +1333,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
         <div class="setting"><label for="setOffset">オフセット</label><div class="inline"><input id="setOffset" type="range" min="-150" max="150" step="1"><output id="outOffset"></output></div><div class="help">音が遅れて聞こえるときは ＋ に。リザルトに出る平均ズレを目安にしてください。</div></div>
         <div class="setting">
           <label class="switch"><input id="setOldestFirst" type="checkbox" aria-describedby="oldestHelp"> 古いノーツを優先</label>
-          <div id="oldestHelp" class="help">判定範囲に残っているノーツを、譜面の時刻が古い順に判定します。ソロ演奏に適用されます。</div>
+          <div id="oldestHelp" class="help">ソロ演奏で古いノーツを優先します。スマホでは、古い単音が可の範囲を過ぎている場合、次の単音が同色で可の範囲内ならそちらを判定します。</div>
         </div>
         <div class="setting"><label for="setMusic">曲の音量</label><div class="inline"><input id="setMusic" type="range" min="0" max="1" step="0.05"><output id="outMusic"></output></div></div>
         <div class="setting"><label for="setSe">太鼓の音量</label><div class="inline"><input id="setSe" type="range" min="0" max="1" step="0.05"><output id="outSe"></output></div></div>
@@ -1407,7 +1407,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="beatmap.js?v=sealed"></script>
 <script src="difficulty.js?v=color-technique"></script>
 <script src="restricted-songs.js?v=1"></script>
-<script src="multiplayer-rules.js?v=solo-touch-dense"></script>
+<script src="multiplayer-rules.js?v=solo-touch-oldest"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="multiplayer-peer.js?v=opponent-lane"></script>
 <script src="match-config.js"></script>
@@ -3890,10 +3890,11 @@ function press(role,t,auto){
   if(G.finished)return;
   const stream=mobileTiming()&&!auto;
   const oldest=!G.match&&!auto&&S.oldestFirst===true;
+  const touchColor=stream?color:undefined;
   const gathering=G.openChord;
-  let tg=gathering?null:oldest?TaikoMatchRules.oldestTarget(G,t):nearestTarget(t,color,stream);
+  let tg=gathering?null:oldest?TaikoMatchRules.oldestTarget(G,t,-Infinity,touchColor):nearestTarget(t,color,stream);
   if((stream||oldest)&&gathering&&gathering.buf.d===gathering.reqD&&gathering.buf.k===gathering.reqK){
-    const next=oldest?TaikoMatchRules.oldestTarget(G,t,gathering.t):nearestTarget(t,color);
+    const next=oldest?TaikoMatchRules.oldestTarget(G,t,gathering.t,touchColor):nearestTarget(t,color);
     if(next&&next.t>gathering.t&&Math.abs(t-next.t)<=G.win.ok&&
       (oldest||((next.type==='chord'||next.color===color)&&Math.abs(t-next.t)<Math.abs(t-gathering.t)))){
       finalizeChord(gathering);if(G.finished)return;tg=next;
@@ -5547,7 +5548,8 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;left:6px;top:6px;m
     `不可の内訳 期限切れ ${dbg.bad.miss} / タイミング ${dbg.bad.timing} / 色違い ${dbg.bad.color} / 封印 ${dbg.bad.noise} / 同時押し ${dbg.bad.mismatch}`,
     `演奏外 ${dbg.ignored} / 開始前 ${dbg.preRoll} / 到着遅れ ${dbg.delivery}ms（最大 ${dbg.maxDelivery}ms）`,
     `フレーム 平均 ${avg}ms 最大 ${Math.round(dbg.maxFrame)}ms / 停止位置(長さ) ms ${dbg.spikes.join(' ')||'-'}`,
-    `判定ズレ ms: ${dbg.hist.join(' ')||'-'} / 時計 ${dbg.clock}・オフセット ${S.offset}ms`,
+    `判定ズレ ms: ${dbg.hist.join(' ')||'-'} / 判定順 ${!G?.match&&S.oldestFirst?'古い順':'通常'}`,
+    `時計 ${dbg.clock}・オフセット ${S.offset}ms`,
     `範囲外 ms 曲位置:ズレ(到着遅れ) ${dbg.outside.join(' ')||'-'}`,
     dbg.denseSummary
   ].filter(Boolean).join('\n');},500);}

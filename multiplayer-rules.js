@@ -97,14 +97,23 @@ const TaikoMatchRules = (() => {
     return target;
   }
 
-  function oldestTarget(run,t,after=-Infinity){
+  function oldestTarget(run,t,after=-Infinity,touchColor){
     const {targets,win,cursor}=run;
+    let oldest=null;
     for(let i=cursor;i<targets.length;i++){
       const target=targets[i],offset=target.t-t;
       if(offset>win.bad)break;
-      if(!target.judged&&target.t>after&&offset>=-win.bad)return target;
+      if(target.judged||target.t<=after||offset< -win.bad)continue;
+      if(!oldest){
+        if(!touchColor||target.type!=='single'||offset>=-win.ok)return target;
+        oldest=target;
+        continue;
+      }
+      // 古い単音がもう可にならない場合、次の判定可能な同色の単音に入力を渡す。
+      if(target.type!=='single'||offset>win.ok)break;
+      if(offset>=-win.ok)return target.color===touchColor?target:oldest;
     }
-    return null;
+    return oldest;
   }
 
   function newScore() {

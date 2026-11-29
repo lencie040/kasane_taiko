@@ -21,6 +21,25 @@ test('oldest-note targeting skips completed, expired and ineligible chord column
   assert.equal(oldestTarget(run,1000),null);
 });
 
+test('oldest-first touch play recovers the next note in the Black Element opening',()=>{
+  const targets=[{t:447,type:'single',color:'d'},{t:522,type:'single',color:'k'},{t:597,type:'single',color:'k'}];
+  const run={targets,win:WIN_HARD,cursor:0};
+  assert.equal(oldestTarget(run,549),targets[0]);
+  assert.equal(oldestTarget(run,549,-Infinity,'k'),targets[1]);
+  assert.equal(oldestTarget(run,624,-Infinity,'k'),targets[2]);
+});
+
+test('oldest-first touch play retains playable older notes, chords, and genuine misses',()=>{
+  const first={t:447,type:'single',color:'d'};
+  const later={t:522,type:'single',color:'k'};
+  const run={targets:[first,later],win:WIN_HARD,cursor:0};
+  assert.equal(oldestTarget(run,522,-Infinity,'k'),first);
+  assert.equal(oldestTarget(run,549,-Infinity,'d'),first);
+  run.targets=[first,{t:510,type:'chord'},later];
+  assert.equal(oldestTarget(run,549,-Infinity,'k'),first);
+  assert.equal(oldestTarget(run,549,first.t,'k'),run.targets[1]);
+});
+
 test('solo mobile early taps can reach the next matching note in a dense run',()=>{
   const targets=[{t:1000,type:'single',color:'k'},{t:1045,type:'single',color:'d'}];
   const run={targets,win:WIN_HARD,cursor:0};
