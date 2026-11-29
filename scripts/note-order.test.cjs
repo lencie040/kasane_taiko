@@ -40,3 +40,28 @@ test('solo mobile early taps do not skip a chord or reach across a wide gap',()=
   run.targets=[before,{...after,t:1070}];
   assert.equal(nearestTarget(run,1014,'d',true,true),before);
 });
+
+test('solo mobile late taps consume consecutive 16th notes in order',()=>{
+  for(const spacing of [60,75,94]){
+    const targets=Array.from({length:8},(_,i)=>({t:1000+i*spacing,type:'single',color:'d'}));
+    const run={targets,win:WIN_HARD,cursor:0};
+    for(const note of targets){
+      const t=note.t+Math.min(spacing-10,WIN_HARD.ok);
+      assert.equal(nearestTarget(run,t,'d',true,true),note);
+      note.judged=true;
+    }
+  }
+});
+
+test('solo mobile dense note recovery preserves precise hits, chord order, and other modes',()=>{
+  const first={t:1000,type:'single',color:'d'};
+  const last={t:1075,type:'single',color:'d'};
+  const run={targets:[first,last],win:WIN_HARD,cursor:0};
+  assert.equal(nearestTarget(run,1075,'d',true,true),last);
+  assert.equal(nearestTarget(run,1065,'d',true),last);
+  assert.equal(nearestTarget(run,1065,'d'),last);
+  const chord={t:1035,type:'chord'};
+  run.targets=[first,chord,last];
+  assert.equal(nearestTarget(run,1065,'d',true,true),last);
+  assert.equal(nearestTarget(run,1035,'d',true,true),chord);
+});

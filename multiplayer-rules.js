@@ -62,7 +62,7 @@ const TaikoMatchRules = (() => {
 
   function nearestTarget(run,t,color,stream=false,solo=false){
     const W=run.win,T=run.targets;
-    let target=null,distance=Infinity,firstMatching=null,matching=null,matchingGood=false,next=null;
+    let target=null,targetIndex=-1,distance=Infinity,firstMatching=null,matching=null,matchingGood=false,next=null;
     for(let i=run.cursor;i<T.length;i++){
       const x=T[i],off=x.t-t;
       if(off>W.bad||(!stream&&off>distance))break;
@@ -70,7 +70,7 @@ const TaikoMatchRules = (() => {
       if(solo&&off>0)next??=x;
       const d=Math.abs(off);
       if(d<distance||(d===distance&&target.type==='single'&&target.color!==color&&(x.type==='chord'||x.color===color))){
-        target=x;distance=d;
+        target=x;targetIndex=i;distance=d;
       }
       if(stream&&x.type==='single'&&x.color===color&&d<=W.ok){
         firstMatching??=x;
@@ -80,7 +80,12 @@ const TaikoMatchRules = (() => {
     if(!matching||target.type!=='single')return target;
     // 次の同色ノーツの直前まで、まだ可に入る手前のノーツを優先する。
     if(target.color===color){
-      if(firstMatching.t<t&&t<target.t&&distance>=(target.t-firstMatching.t)/4)return firstMatching;
+      if(firstMatching.t<t&&t<target.t){
+        const gap=target.t-firstMatching.t;
+        // ソロのタップでは、隣り合う密集音符のうち手前がまだ可なら先取りを抑える。
+        const densePair=solo&&gap<=100&&T[targetIndex-1]===firstMatching;
+        if(distance>=gap/4||(densePair&&distance>=8))return firstMatching;
+      }
       return matching;
     }
     // 次の異色ノーツがまだ判定線に届いていない間は、手前の同色を優先する。
