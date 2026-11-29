@@ -24,13 +24,14 @@
 <body>
   <main>
     <h1>タップ入力テスト</h1>
+    <p id="mode" hidden>Safari の標準タップ動作を許可するテストです。</p>
     <p>最初の4拍を聞いたあと、左右のドンを1打ずつ交互に叩きます。200 BPM の16分音符で、1拍に4打、合計16打です。</p>
     <div class="controls">
       <button id="start" type="button">スタート</button>
       <button id="stop" type="button" disabled>結果を見る</button>
     </div>
     <p id="status" role="status">スタートを押してください。</p>
-    <p id="counts">タッチ 0回 ／ ポインター 0回 ／ 取消 0回 ／ 枠外 0回</p>
+    <p id="counts"></p>
     <div id="pads" aria-label="入力テスト用パッド">
       <button type="button" class="ka">カ</button>
       <button type="button" class="don" aria-label="左のドン">ドン</button>
@@ -41,11 +42,14 @@
   <script>
     const start=document.querySelector('#start'),stop=document.querySelector('#stop');
     const status=document.querySelector('#status'),counts=document.querySelector('#counts'),pads=document.querySelector('#pads');
-    const middle=new URLSearchParams(location.search).get('position')==='middle';
-    document.body.classList.toggle('middle',middle);
-    let audio,active=false,touch=0,pointer=0,cancels=0,outside=0,displayTimer;
+    const options=new URLSearchParams(location.search);
+    const passive=options.get('events')==='passive';
+    document.body.classList.toggle('middle',options.get('position')==='middle');
+    document.querySelector('#mode').hidden=!passive;
+    let audio,active=false,touch=0,pointer=0,clicks=0,cancels=0,outside=0,displayTimer;
     const beat=.3;
-    function showCounts(){counts.textContent=`タッチ ${touch}回 ／ ポインター ${pointer}回 ／ 取消 ${cancels}回 ／ 枠外 ${outside}回`;}
+    function showCounts(){counts.textContent=`タッチ ${touch}回 ／ ポインター ${pointer}回 ／ クリック ${clicks}回 ／ 取消 ${cancels}回 ／ 枠外 ${outside}回`;}
+    showCounts();
     function clickSound(time,frequency){
       const tone=audio.createOscillator(),gain=audio.createGain();
       tone.frequency.value=frequency;
@@ -59,7 +63,7 @@
       try{
         audio??=new(window.AudioContext||window.webkitAudioContext)();
         await audio.resume();
-        touch=pointer=cancels=outside=0;showCounts();
+        touch=pointer=clicks=cancels=outside=0;showCounts();
         const first=audio.currentTime+.15;
         for(let i=0;i<8;i++)clickSound(first+i*beat,i===4?1600:900);
         status.textContent='準備。4拍聞いてから叩いてください。';
@@ -75,15 +79,18 @@
       status.textContent='16回叩いたときの受信回数です。';
     });
     pads.addEventListener('touchstart',event=>{
-      event.preventDefault();
+      if(!passive)event.preventDefault();
       if(!active)return;
       touch+=[...event.changedTouches].filter(contact=>pads.contains(contact.target)).length;
       showCounts();
-    },{passive:false});
+    },{passive});
     pads.addEventListener('pointerdown',event=>{
       if(event.pointerType!=='touch')return;
-      event.preventDefault();
+      if(!passive)event.preventDefault();
       if(active){pointer++;showCounts();}
+    },{passive});
+    pads.addEventListener('click',event=>{
+      if(active&&event.isTrusted&&event.detail>0){clicks++;showCounts();}
     });
     pads.addEventListener('touchcancel',event=>{
       if(active){cancels+=event.changedTouches.length;showCounts();}
