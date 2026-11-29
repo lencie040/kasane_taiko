@@ -190,6 +190,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 #pads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px max(10px,env(safe-area-inset-left,0px)) 10px;height:132px;flex:none;touch-action:none}
 @media (max-height:520px){#pads{height:84px;padding-block:4px 6px}}
 #stage,#stage *{touch-action:none}
+#stage.touch :is(#cv,#pads,#pads button){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #pads button{border-radius:14px;border:2px solid var(--line-2);font-family:var(--f-display);font-size:20px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
 #pads .ka{background:color-mix(in srgb,var(--ka) 22%,var(--panel));color:var(--ka)}
 #pads .don{background:color-mix(in srgb,var(--don) 22%,var(--panel));color:#ff8a72}
@@ -5541,7 +5542,7 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;left:6px;top:6px;m
     if(G?.paused||G?.finished)dbg.denseSummary??=denseTapSummary(G);
     else if(G)delete dbg.denseSummary;
     const avg=dbg.frameCount?Math.round(dbg.frameSum/dbg.frameCount):0;box.textContent=[
-    `${useTouchStarts?'Tのみ / ':'Pのみ / '}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
+    `${DBG_TOUCH_ONLY?'Tのみ / ':''}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
     `入力先なし: 判定済みの付近 ${dbg.judgedNearby} / ノーツ範囲外 ${dbg.outsideWindow} / その他 ${dbg.noResponse}`,
     `不可の内訳 期限切れ ${dbg.bad.miss} / タイミング ${dbg.bad.timing} / 色違い ${dbg.bad.color} / 封印 ${dbg.bad.noise} / 同時押し ${dbg.bad.mismatch}`,
     `演奏外 ${dbg.ignored} / 開始前 ${dbg.preRoll} / 到着遅れ ${dbg.delivery}ms（最大 ${dbg.maxDelivery}ms）`,
@@ -5552,7 +5553,8 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;left:6px;top:6px;m
   ].filter(Boolean).join('\n');},500);}
 const pads=$('#pads'),padButtons=[...pads.querySelectorAll('button')];
 const stageInput=$('#stage');
-const useTouchStarts=DBG_TOUCH_ONLY||'ontouchstart' in window;
+const TOUCH_EVENT_PAIR_MS=24;
+let recentTouchStarts=[];
 function stageHitRole(input){
   const node=input.target;
   if(fallingPlay())return node===cv||node===stageInput?fallingTouchRole(input):undefined;
@@ -5566,15 +5568,27 @@ function stageHitRole(input){
   }
   return padButtons[column].dataset.role;
 }
+function playTouchStart(input,role,t,source){
+  const {clientX:x,clientY:y}=input;
+  // 同じ接触が Pointer Events と Touch Events の両方で届く場合だけ、片方を除く。
+  recentTouchStarts=recentTouchStarts.filter(hit=>Math.abs(t-hit.t)<=TOUCH_EVENT_PAIR_MS);
+  const pair=recentTouchStarts.findIndex(hit=>hit.source!==source&&Math.abs(hit.x-x)<=2&&Math.abs(hit.y-y)<=2);
+  if(pair>=0){
+    recentTouchStarts.splice(pair,1);
+    if(DBG)dbg.duplicates++;
+    return;
+  }
+  recentTouchStarts.push({source,x,y,t});
+  padPress(role,t);
+}
 stageInput.addEventListener('touchstart',event=>{
   const t=inputTime(event);
   for(const contact of event.changedTouches){
     const role=stageHitRole(contact);
     if(!role)continue;
     if(DBG)dbg.touch++;
-    if(!useTouchStarts)continue;
     event.preventDefault();
-    padPress(role,t);
+    playTouchStart(contact,role,t,'touch');
   }
 },{capture:true,passive:false});
 stageInput.addEventListener('pointerdown',event=>{
@@ -5583,8 +5597,12 @@ stageInput.addEventListener('pointerdown',event=>{
   if(!role)return;
   if(event.pointerType==='touch'){
     if(DBG)dbg.pointer++;
-    if(useTouchStarts)return;
-  }else if(event.sourceCapabilities?.firesTouchEvents)return;
+    if(DBG_TOUCH_ONLY)return;
+    event.preventDefault();
+    playTouchStart(event,role,inputTime(event),'pointer');
+    return;
+  }
+  if(event.sourceCapabilities?.firesTouchEvents)return;
   event.preventDefault();padPress(role,inputTime(event));
 },{capture:true});
 // 演奏中のピンチ拡大・ページの動きを止める（Safari のジェスチャーでプレイが中断されるのを防ぐ）
