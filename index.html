@@ -562,8 +562,6 @@ body{background-color:var(--ink);background-image:repeating-linear-gradient(135d
 .folder-entry{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;padding:12px 16px;background:#ffe39c;border:2px solid #aa6735;border-radius:10px;color:#422039;font-size:16px;min-height:48px}
 .folder-entry:hover{background:#ffd04d}
 .folder-entry.is-on{outline:2px solid #a03a43;outline-offset:-3px}
-/* 選択中の曲は、動いている行より前面に出す（移動中の行と重なって二重に見えないように） */
-#songlist>li.song.is-on{position:relative;z-index:2}
 /* フォルダ（もどるを含む）を選んだときも、曲を選んだときと同じ高さにする */
 /* 選択中の行（曲・フォルダ・もどる）は同じ高さにする */
 :root{--sel-h:165px}
