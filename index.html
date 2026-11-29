@@ -2868,8 +2868,8 @@ function renderSongList({direction=0,jump=false}={}){
   const list=$('#songlist'),folders=effectiveFolders();
   if(!RestrictedSongs.visible&&RestrictedSongs.folderIds(folders.folders).has(UI.folder))UI.folder='';
   const entries=arcadeEntries(),count=entries.length;
-  // 2項目だけの一覧では、選択が変わるたびに上下を入れ替えない。
-  const fixedOrder=count===2;
+  // 「もどる」と1曲だけのフォルダも、通常の曲一覧と同じようにスクロールする。
+  const fixedOrder=count===2&&!(entries[0].folder?.back&&entries[1].set);
   const animate=!fixedOrder&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&
     typeof list.animate==='function'&&list.getClientRects().length>0;
   const focused=document.activeElement;
