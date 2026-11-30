@@ -191,7 +191,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 @media (max-height:520px){#pads{height:84px;padding-block:4px 6px}}
 #stage,#stage *{touch-action:none}
 #stage.touch :is(#cv,#pads,#pads button){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-#pads button{border-radius:14px;border:2px solid var(--line-2);font-family:var(--f-display);font-size:20px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
+#pads button{pointer-events:none;border-radius:14px;border:2px solid var(--line-2);font-family:var(--f-display);font-size:20px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
 #pads .ka{background:color-mix(in srgb,var(--ka) 22%,var(--panel));color:var(--ka)}
 #pads .don{background:color-mix(in srgb,var(--don) 22%,var(--panel));color:#ff8a72}
 #pads button:active{filter:brightness(1.5)}
@@ -5658,11 +5658,12 @@ stageInput.addEventListener('touchstart',event=>{
     if(DBG&&traceStageContact('touch','start',contact,t,role)&&!role)dbg.outsidePads++;
     if(!role)continue;
     if(DBG)dbg.touch++;
+    // 既定動作を止めないと、iOS は1本目の指が乗っている間の2本目を自前のジェスチャー判定に回し、
+    // そのタッチがページに届かないことがある（左右交互の連打で片側が丸ごと抜ける）。
+    event.preventDefault();
     playTouchStart(contact,role,t,'touch');
   }
-// passive にしておくと iOS がメインスレッドの応答を待たずにタッチを配送する。
-// スクロールや拡大は #stage の touch-action:none で止めている。
-},{capture:true,passive:true});
+},{capture:true,passive:false});
 if(DBG){
   for(const [phase,count] of [['end','releases'],['cancel','cancels']]){
     stageInput.addEventListener('touch'+phase,event=>{
