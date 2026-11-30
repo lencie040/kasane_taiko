@@ -5479,7 +5479,7 @@ const DBG=touchDiagnostics.has('debug'),DBG_TOUCH_ONLY=DBG&&touchDiagnostics.get
 let dbg;
 function resetTapDiagnostics(){
   if(!DBG)return;
-  dbg={touch:0,pointer:0,outsidePads:0,releases:0,cancels:0,sounds:0,duplicates:0,inputs:0,ignored:0,preRoll:0,noResponse:0,
+  dbg={native:0,domIgnored:0,touch:0,pointer:0,outsidePads:0,releases:0,cancels:0,sounds:0,duplicates:0,inputs:0,ignored:0,preRoll:0,noResponse:0,
     judgedNearby:0,outsideWindow:0,delivery:0,maxDelivery:0,hist:[],spikes:[],
     frameSum:0,frameCount:0,maxFrame:0,outside:[],clock:'–',soundState:'–',inputTimes:[],trace:[],
     bad:{miss:0,timing:0,color:0,noise:0,mismatch:0}};
@@ -5493,7 +5493,7 @@ function saveTapTrace(){
   const data={version:2,device:{ua:navigator.userAgent,w:innerWidth,h:innerHeight,dpr:devicePixelRatio,
     vv:window.visualViewport?{w:Math.round(visualViewport.width),h:Math.round(visualViewport.height),scale:visualViewport.scale}:null,
     pads:$('#pads')?.getBoundingClientRect().toJSON?.()},song:G.chart.set.title,course:G.chart.course,offset:S.offset,oldestFirst:S.oldestFirst===true,
-    clock:dbg.clock,win:G.win,summary:{touch:dbg.touch,pointer:dbg.pointer,duplicates:dbg.duplicates,
+    clock:dbg.clock,win:G.win,summary:{native:NATIVE_TOUCH,nativeTouches:dbg.native,safariTouches:dbg.domIgnored,touch:dbg.touch,pointer:dbg.pointer,duplicates:dbg.duplicates,
       inputs:dbg.inputs,sounds:dbg.sounds,outsidePads:dbg.outsidePads,releases:dbg.releases,cancels:dbg.cancels,
       maxDelivery:dbg.maxDelivery,maxFrame:Math.round(dbg.maxFrame),bad:dbg.bad},events:dbg.trace};
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -5578,9 +5578,9 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;right:6px;top:6px;
     // 演奏中はノーツを隠さないよう右上に1行だけ。全項目は一時停止中・終了後に出す。
     const playing=G&&!G.paused&&!G.finished;
     box.style.fontSize=playing?'10px':'12px';box.style.opacity=playing?'.7':'1';
-    if(playing){box.textContent=`受信 ${dbg.touch} / 不可 ${dbg.bad.miss+dbg.bad.timing+dbg.bad.color}`;return;}
+    if(playing){box.textContent=(NATIVE_TOUCH?`アプリ ${dbg.native} / Safari ${dbg.domIgnored} / `:'')+`受信 ${dbg.touch} / 不可 ${dbg.bad.miss+dbg.bad.timing+dbg.bad.color}`;return;}
     const avg=dbg.frameCount?Math.round(dbg.frameSum/dbg.frameCount):0;box.textContent=[
-    `${DBG_TOUCH_ONLY?'Tのみ / ':''}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
+    (NATIVE_TOUCH?`アプリ入力 ON: アプリが受けた指 ${dbg.native} / Safari から届いた指 ${dbg.domIgnored}\n`:'アプリ入力 OFF（ブラウザ）\n')+`${DBG_TOUCH_ONLY?'Tのみ / ':''}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
     `タップ範囲外 ${dbg.outsidePads} / 指を離した数 ${dbg.releases} / 取消 ${dbg.cancels}`,
     `打音の再生予約 ${dbg.sounds} / 最後の打音時の音声 ${dbg.soundState}`,
     `入力先なし: 判定済みの付近 ${dbg.judgedNearby} / ノーツ範囲外 ${dbg.outsideWindow} / その他 ${dbg.noResponse}`,
@@ -5649,6 +5649,7 @@ window.kasaneNativeTouch=(list,viewW,viewH)=>{
   if(!nativeTouchActive())return;
   const sx=viewW>0?innerWidth/viewW:1,sy=viewH>0?innerHeight/viewH:1,now=performance.now();
   for(const [x,y,age,id] of list){
+    if(DBG)dbg.native++;
     const clientX=x*sx,clientY=y*sy,target=document.elementFromPoint(clientX,clientY);
     if(!target||!stageInput.contains(target)||target.closest('.stage-quit'))continue;
     const contact={clientX,clientY,target,identifier:'n'+id};
@@ -5683,7 +5684,7 @@ stageInput.addEventListener('touchstart',event=>{
     const role=stageHitRole(contact);
     if(DBG&&traceStageContact('touch','start',contact,t,role)&&!role)dbg.outsidePads++;
     if(!role)continue;
-    if(nativeTouchActive()){event.preventDefault();continue;}
+    if(nativeTouchActive()){if(DBG)dbg.domIgnored++;event.preventDefault();continue;}
     if(DBG)dbg.touch++;
     // 既定動作を止めないと、iOS は1本目の指が乗っている間の2本目を自前のジェスチャー判定に回し、
     // そのタッチがページに届かないことがある（左右交互の連打で片側が丸ごと抜ける）。
