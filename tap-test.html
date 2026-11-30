@@ -48,8 +48,10 @@
     if(options.get('viewport')==='fixed')document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
     // ?ta=manipulation: パッドの touch-action を manipulation にする
     if(options.get('ta'))for(const b of document.querySelectorAll('#pads button'))b.style.touchAction=options.get('ta');
+    // ?end=prevent: 指を離したとき（touchend）も既定動作を止め、Safari のダブルタップ判定を毎回打ち切る
+    const preventEnd=options.get('end')==='prevent';
     document.querySelector('#mode').hidden=false;
-    document.querySelector('#mode').textContent=`設定: viewport=${options.get('viewport')||'標準'} / touch-action=${options.get('ta')||'none'} / events=${passive?'passive':'標準'}`;
+    document.querySelector('#mode').textContent=`設定: viewport=${options.get('viewport')||'標準'} / touch-action=${options.get('ta')||'none'} / events=${passive?'passive':'標準'} / end=${preventEnd?'prevent':'標準'}`;
     document.body.classList.toggle('middle',options.get('position')==='middle');
     let audio,active=false,left=0,right=0,touch=0,pointer=0,clicks=0,cancels=0,outside=0,displayTimer;
     const beat=.3;
@@ -101,6 +103,7 @@
     pads.addEventListener('click',event=>{
       if(active&&event.isTrusted&&event.detail>0){clicks++;showCounts();}
     });
+    for(const type of ['touchend','pointerup'])pads.addEventListener(type,event=>{if(preventEnd)event.preventDefault();},{passive:false});
     pads.addEventListener('touchcancel',event=>{
       if(active){cancels+=event.changedTouches.length;showCounts();}
     });
