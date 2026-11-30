@@ -306,7 +306,9 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   const patternWeight = .70 + .30 * Math.min(1, f.burst / 13);
   const colorTechnique = patternWeight * (1.35 * f.color + 1.35 * f.peakColor);
   const syncopation = .95 * Math.tanh(19.5 * Math.max(0, f.offbeatEntries - .025));
-  const rhythm = patternWeight * (1.50 * f.rhythm + 1.35 * f.peakRhythm + 1.85 * f.peakGridMix + syncopation);
+  const rhythmPattern = patternWeight * (1.50 * f.rhythm + 1.35 * f.peakRhythm + 1.85 * f.peakGridMix);
+  const offbeat = patternWeight * syncopation;
+  const rhythm = rhythmPattern + offbeat;
   const simultaneous = 1.05 * f.chords + .72 * f.chordReading;
   const base = -2.22 + quantity + colorTechnique + rhythm + simultaneous;
   const lowComfort = 62 + 4 * Math.max(1, base);
@@ -321,25 +323,36 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   const repeatedHandLoad = alternatingHandLoad(chart.targets, baseline) * (1 - Math.min(.78, 1.45 * f.recovery));
   // Increase the rating contribution of gimmicks independently of the radar scale.
   const gimmickWeight = 1.5;
-  const load = baseline + repeatedHandLoad + (gimmickWeight - 1) * (simultaneous + sealed);
   const radarGimmick = simultaneous / .85 + sealed / 1.5;
+  // Star weights are calibrated against the hand-assigned levels in
+  // content/csv/charts.csv (10-fold cross-validated). Players rate rhythm
+  // irregularity and off-beat entries lower than density and color changes.
+  const W = STAR_WEIGHTS;
+  const parts = {
+    quantity:W.quantity * (quantity + repeatedHandLoad), technique:colorTechnique,
+    rhythm:W.rhythm * rhythmPattern + W.offbeat * offbeat, visibility,
+    simultaneous:gimmickWeight * simultaneous, sealed:gimmickWeight * sealed,
+  };
+  const load = W.offset + parts.quantity + parts.technique + parts.rhythm + parts.visibility + parts.simultaneous + parts.sealed;
   // Require a larger difference in load for each tenth above 11.
   const upperLoad = Math.max(0, load - 11);
   const highLoad = Math.max(0, upperLoad - .7);
   const upperStars = Math.min(.7, upperLoad) - 1.2 * Math.expm1(-highLoad / 1.2);
-  const stars = Math.min(11, load) + .73 * upperStars;
+  const stars = Math.min(11, load) + W.upper * upperStars;
+  // The kasane scale (I-X) keeps its own calibration on the original load.
+  const kasaneLoad = baseline + repeatedHandLoad + (gimmickWeight - 1) * (simultaneous + sealed);
   const level = course === 'kasane'
-    ? Math.max(1, Math.min(10, Math.round(1 + (load - 4) * .83 + 2.1 * f.chords)))
+    ? Math.max(1, Math.min(10, Math.round(1 + (kasaneLoad - 4) * .83 + 2.1 * f.chords)))
     : Math.max(1, Math.min(course === 'sealed' ? 12.9 : Infinity, Math.round(stars * 10) / 10));
-  return { level, burst:f.burst, quantity:quantity+repeatedHandLoad, technique:colorTechnique, rhythm, visibility,
-    simultaneous:gimmickWeight * simultaneous, sealed:gimmickWeight * sealed,
+  return { level, burst:f.burst, ...parts, radarRhythm:rhythm,
     radarVolume:chartRadarVolume(f, repeatedHandLoad), radarTechnique:chartRadarTechnique(colorTechnique + 1.4 * f.peakSwitching), radarGimmick };
 }
 
+const STAR_WEIGHTS = { offset:-1.25, quantity:.93, rhythm:.58, offbeat:.69, upper:.42 };
 const chartDifficultyMeasurements = new WeakMap();
 
 function chartRadarScores(rating) {
-  return [rating.radarVolume, rating.radarTechnique, rating.rhythm / 2.15,
+  return [rating.radarVolume, rating.radarTechnique, (rating.radarRhythm ?? rating.rhythm) / 2.15,
     rating.visibility / .48, rating.radarGimmick]
     .map(value => Math.round(Math.max(0, Math.min(1.5, value)) * 100));
 }
