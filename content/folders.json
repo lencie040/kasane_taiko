@@ -45,6 +45,12 @@
       "textColor": "#ff0000"
     },
     {
+      "id": "60582a0f-900d-4f3b-a0fb-95dadd9ff088",
+      "name": "合作 OST/OCT",
+      "parent": "",
+      "color": "#ffffff"
+    },
+    {
       "id": "b37d09db-72c5-4a77-b511-85ced5ac433e",
       "name": "国際列車チャイム",
       "parent": "",
@@ -707,6 +713,14 @@
     "editor:86efd094-8a71-4f4e-bd83-ff00734a3074": [
       "7a0a0694-d4bc-4a4e-b49d-3e0d586260bd",
       "f6ed3e49-66e9-42ab-8650-482ed9703d09"
+    ],
+    "editor:c4ffe1fc-fd72-4e78-9f43-935379e598ba": [
+      "78a82d78-c5d4-4e32-9a05-87d7e8b9769a",
+      "7a0a0694-d4bc-4a4e-b49d-3e0d586260bd"
+    ],
+    "editor:b902f6e8-4471-42ca-be96-b7842f531a05": [
+      "a85597d7-ae4f-495b-8964-b01fe54f9ec3",
+      "7a0a0694-d4bc-4a4e-b49d-3e0d586260bd"
     ]
   }
 }
