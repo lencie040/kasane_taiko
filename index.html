@@ -32,7 +32,7 @@ body{font-family:var(--f-body);font-size:15px;line-height:1.65;
   background-image:radial-gradient(circle at 0 100%,transparent 62%,rgba(242,236,220,.025) 63%,rgba(242,236,220,.025) 70%,transparent 71%),radial-gradient(circle at 100% 100%,transparent 62%,rgba(242,236,220,.025) 63%,rgba(242,236,220,.025) 70%,transparent 71%);
   background-size:56px 28px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
-body.playing{overflow:hidden}
+body.playing{overflow:hidden;overscroll-behavior:none}
 body.playing:has(> #stage.touch) > :is(header.top, main){visibility:hidden}
 body.playing:has(> #stage.touch) > :is(header.top, main) *{animation-play-state:paused}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -5623,7 +5623,19 @@ function traceStageContact(source,phase,input,t,role){
     delay:Math.max(0,Math.round(performance.now()-t))});
   return true;
 }
+// iOS はタッチに古い時刻（前の接触や前のイベントの時刻）を付けることがある。
+// 入力は各フレームの前に配送されるので、直前のフレーム開始より大きく古い時刻は信用せず、
+// そのフレーム開始付近まで寄せる。メインスレッドが止まっていた間の本物の遅れはそのまま残る。
+const STALE_TOUCH_MARGIN=40;
+function freshTouchTime(t){
+  if(lastStageFrame==null)return t;
+  const floor=lastStageFrame-STALE_TOUCH_MARGIN;
+  if(t>=floor)return t;
+  if(DBG&&G)traceTap('stale-timestamp',{songTime:Math.round(songTime(t)),adjusted:Math.round(songTime(floor))});
+  return floor;
+}
 function playTouchStart(input,role,t,source){
+  t=freshTouchTime(t);
   const {clientX:x,clientY:y}=input;
   // 同じ接触が Pointer Events と Touch Events の両方で届く場合だけ、片方を除く。
   recentTouchStarts=recentTouchStarts.filter(hit=>Math.abs(t-hit.t)<=TOUCH_EVENT_PAIR_MS);
@@ -5646,10 +5658,11 @@ stageInput.addEventListener('touchstart',event=>{
     if(DBG&&traceStageContact('touch','start',contact,t,role)&&!role)dbg.outsidePads++;
     if(!role)continue;
     if(DBG)dbg.touch++;
-    event.preventDefault();
     playTouchStart(contact,role,t,'touch');
   }
-},{capture:true,passive:false});
+// passive にしておくと iOS がメインスレッドの応答を待たずにタッチを配送する。
+// スクロールや拡大は #stage の touch-action:none で止めている。
+},{capture:true,passive:true});
 if(DBG){
   for(const [phase,count] of [['end','releases'],['cancel','cancels']]){
     stageInput.addEventListener('touch'+phase,event=>{
@@ -5678,7 +5691,8 @@ stageInput.addEventListener('pointerdown',event=>{
 },{capture:true});
 // 演奏中のピンチ拡大・ページの動きを止める（Safari のジェスチャーでプレイが中断されるのを防ぐ）
 for(const t of ['gesturestart','gesturechange','gestureend'])document.addEventListener(t,e=>{if(document.body.classList.contains('playing'))e.preventDefault();},{passive:false});
-document.addEventListener('touchmove',e=>{if(document.body.classList.contains('playing')&&!e.target.closest('#result'))e.preventDefault();},{passive:false});
+// 文書全体に passive でない touch リスナーを置くと、iOS は全タッチでメインスレッドを待つため置かない。
+// 演奏中のスクロール防止は #stage の touch-action:none と body.playing の overflow:hidden で行う。
 window.addEventListener('keydown',e=>{
   if(titleOpen()){if(/^(Tab|Shift|Control|Alt|Meta)/.test(e.key))return;if(e.key==='Enter'&&document.activeElement&&document.activeElement.id==='tsGuide')return;e.preventDefault();dismissTitle();return;}
   if(guideOpen()){if(e.key==='Escape'){e.preventDefault();closeGuide();}return;}
