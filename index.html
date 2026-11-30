@@ -5490,7 +5490,9 @@ function traceTap(event,details){
   dbg.trace.push({event,...details});
 }
 function saveTapTrace(){
-  const data={version:1,song:G.chart.set.title,course:G.chart.course,offset:S.offset,oldestFirst:S.oldestFirst===true,
+  const data={version:2,device:{ua:navigator.userAgent,w:innerWidth,h:innerHeight,dpr:devicePixelRatio,
+    vv:window.visualViewport?{w:Math.round(visualViewport.width),h:Math.round(visualViewport.height),scale:visualViewport.scale}:null,
+    pads:$('#pads')?.getBoundingClientRect().toJSON?.()},song:G.chart.set.title,course:G.chart.course,offset:S.offset,oldestFirst:S.oldestFirst===true,
     clock:dbg.clock,win:G.win,summary:{touch:dbg.touch,pointer:dbg.pointer,duplicates:dbg.duplicates,
       inputs:dbg.inputs,sounds:dbg.sounds,outsidePads:dbg.outsidePads,releases:dbg.releases,cancels:dbg.cancels,
       maxDelivery:dbg.maxDelivery,maxFrame:Math.round(dbg.maxFrame),bad:dbg.bad},events:dbg.trace};
@@ -5673,6 +5675,17 @@ if(DBG){
   }
   for(const phase of ['up','cancel'])stageInput.addEventListener('pointer'+phase,event=>{
     if(event.pointerType==='touch')traceStageContact('pointer',phase,event,inputTime(event));
+  },{capture:true,passive:true});
+}
+// ?debug=1: 画面全体で受け取った生のタッチを、どの要素に当たったかと一緒に記録する（演奏画面外への着地や、指の移動として届いたものを確認するため）。
+if(DBG){
+  const describe=node=>node?.id?'#'+node.id:node?.className&&typeof node.className==='string'?node.tagName.toLowerCase()+'.'+node.className.split(' ')[0]:node?.tagName?.toLowerCase()??'?';
+  for(const type of ['touchstart','touchmove','touchend','touchcancel'])window.addEventListener(type,event=>{
+    if(!G||G.paused||G.finished)return;
+    const t=inputTime(event);
+    traceTap('raw-'+type.slice(5),{songTime:Math.round(songTime(t)),active:event.touches.length,
+      changed:[...event.changedTouches].map(c=>({id:c.identifier,x:Math.round(c.clientX),y:Math.round(c.clientY),
+        target:describe(c.target),r:Math.round(Math.max(c.radiusX||0,c.radiusY||0))}))});
   },{capture:true,passive:true});
 }
 stageInput.addEventListener('pointerdown',event=>{
