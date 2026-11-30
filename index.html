@@ -4058,7 +4058,19 @@ async function startDan(dan){if(dan.songs.some(c=>c&&isExcluded(c.set))||waitFor
 async function danInterlude(){const chart=D.dan.songs[D.idx];G=null;D.interlude={t0:performance.now(),idx:D.idx,chart};startLoop();
   const p=getAudio(chart);await Promise.all([p.catch(()=>null),wait(2800)]);if(!D)return;D.interlude=null;await runSong(chart);}
 let songLoad=0;
-async function runSong(chart,prac,streakRun=null){
+// iOS Safari はページの表示倍率が100%でないと、素早い2打目をダブルタップ判定に回して
+// タッチイベントを出さない（WebKit bug 211521 と同じ挙動）。連打が半分ほど抜けるので知らせる。
+function pageZoomed(){
+  const vv=window.visualViewport,scale=vv?vv.scale:1;
+  // iOS の screen.width/height は向きに関係なく縦向きの値。今の向きの画面幅と比べる。
+  const sw=innerHeight>=innerWidth?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
+  return Math.abs(scale-1)>.02||(sw>0&&innerWidth>sw*1.05);
+}
+function warnPageZoom(){
+  if(!UI.touch||!pageZoomed())return;
+  toast('表示倍率が100%ではありません。このままだと連打の半分ほどが届きません。Safari のアドレスバーの「ぺ」(aA) から 100% に戻してください。','err');
+}
+async function runSong(chart,prac,streakRun=null){warnPageZoom();
   if(!showSet(chart.set)||(isExcluded(chart.set)&&(D||streakRun||prac?.weakness)))return;
   if(chart.course==='sealed'&&!chart.set.editorAudio&&isLocked(chart)){
     if(!$('#stage').hidden)closeStage();
