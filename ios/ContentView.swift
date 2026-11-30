@@ -8,9 +8,10 @@
 import SwiftUI
 import WebKit
 import AVFoundation
-import UIKit.UIGestureRecognizerSubclass
+import ObjectiveC
 
-private let gameURL = URL(string: "https://lencie040.github.io/kasane_taiko/")!
+// 取りこぼしの確認中は ?debug=1 を付けている。確認が終わったら外してよい。
+private let gameURL = URL(string: "https://lencie040.github.io/kasane_taiko/?debug=1")!
 
 struct ContentView: View {
     var body: some View {
@@ -43,7 +44,9 @@ struct KasaneWebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = false
         if #available(iOS 16.4, *) { webView.isInspectable = true }
-        webView.addGestureRecognizer(TouchForwarder(webView: webView))
+        // 画面全体（ウィンドウ）に届くタッチを、どのジェスチャー判定よりも先に見てゲームへ送る。
+        TouchBridge.webView = webView
+        _ = UIWindow.kasaneSwizzle
         webView.load(URLRequest(url: gameURL))
         return webView
     }
@@ -51,28 +54,18 @@ struct KasaneWebView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {}
 }
 
-/// WebView に届くタッチを横から見て、指が置かれた瞬間をゲームへ送る。
-/// タッチを奪わない（cancelsTouchesInView = false）ので、メニュー操作などは今までどおり Web 側で動く。
-final class TouchForwarder: UIGestureRecognizer, UIGestureRecognizerDelegate {
-    private weak var webView: WKWebView?
+/// ゲームへタッチを送る窓口。
+@MainActor
+enum TouchBridge {
+    static weak var webView: WKWebView?
 
-    init(webView: WKWebView) {
-        self.webView = webView
-        super.init(target: nil, action: nil)
-        cancelsTouchesInView = false
-        delaysTouchesBegan = false
-        delaysTouchesEnded = false
-        delegate = self
-    }
-
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let webView else { return }
+    /// ウィンドウに届いたイベントのうち、今まさに置かれた指だけをゲームへ送る。
+    static func observe(_ event: UIEvent) {
+        guard event.type == .touches, let webView,
+              let began = event.allTouches?.filter({ $0.phase == .began }), !began.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
         // [x, y, 何ms前に触れたか, 指の番号] を画面の座標（pt）で送る。
-        let items = touches.map { touch -> String in
+        let items = began.map { touch -> String in
             let p = touch.location(in: webView)
             let age = max(0, (now - touch.timestamp) * 1000)
             let id = ObjectIdentifier(touch).hashValue & 0x7fffffff
@@ -82,13 +75,20 @@ final class TouchForwarder: UIGestureRecognizer, UIGestureRecognizerDelegate {
         webView.evaluateJavaScript(
             "window.kasaneNativeTouch&&window.kasaneNativeTouch([\(items)],\(size.width),\(size.height))")
     }
+}
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finishIfIdle(event) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finishIfIdle(event) }
-
-    /// すべての指が離れたら次のタッチに備えて状態を戻す（この認識器は何も「認識」しない）。
-    private func finishIfIdle(_ event: UIEvent) {
-        let stillDown = event.allTouches?.contains { $0.phase != .ended && $0.phase != .cancelled } ?? false
-        if !stillDown { state = .failed }
+/// UIWindow の sendEvent に割り込む。ジェスチャー認識（Safari のダブルタップ判定など）より前に
+/// すべてのタッチがここを通るので、速い連打でも抜けない。
+extension UIWindow {
+    @objc func kasane_sendEvent(_ event: UIEvent) {
+        TouchBridge.observe(event)
+        kasane_sendEvent(event) // 入れ替え後なので、元の sendEvent が呼ばれる
     }
+
+    static let kasaneSwizzle: Void = {
+        guard let original = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.sendEvent(_:))),
+              let replacement = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.kasane_sendEvent(_:)))
+        else { return }
+        method_exchangeImplementations(original, replacement)
+    }()
 }
