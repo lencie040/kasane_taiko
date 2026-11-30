@@ -5583,10 +5583,14 @@ function denseTapSummary(run){
   }
   return dense?`密集区間 ${dense}音中、入力がない位置 ${empty}`:'';
 }
-if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;left:6px;top:6px;max-width:calc(100vw - 12px);z-index:999;background:#000e;color:#fff;font:12px/1.4 monospace;padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre-line'});document.body.append(box);
+if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;right:6px;top:6px;max-width:calc(100vw - 12px);z-index:999;background:#000e;color:#fff;font:12px/1.4 monospace;padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre-line'});document.body.append(box);
   setInterval(()=>{
     if(G?.paused||G?.finished)dbg.denseSummary??=denseTapSummary(G);
     else if(G)delete dbg.denseSummary;
+    // 演奏中はノーツを隠さないよう右上に1行だけ。全項目は一時停止中・終了後に出す。
+    const playing=G&&!G.paused&&!G.finished;
+    box.style.fontSize=playing?'10px':'12px';box.style.opacity=playing?'.7':'1';
+    if(playing){box.textContent=`受信 ${dbg.touch} / 不可 ${dbg.bad.miss+dbg.bad.timing+dbg.bad.color}`;return;}
     const avg=dbg.frameCount?Math.round(dbg.frameSum/dbg.frameCount):0;box.textContent=[
     `${DBG_TOUCH_ONLY?'Tのみ / ':''}受信 T:${dbg.touch} P:${dbg.pointer} / 重複 ${dbg.duplicates} / 処理 ${dbg.inputs-dbg.ignored-dbg.preRoll}`,
     `タップ範囲外 ${dbg.outsidePads} / 指を離した数 ${dbg.releases} / 取消 ${dbg.cancels}`,
