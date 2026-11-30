@@ -5640,6 +5640,26 @@ function freshTouchTime(t){
   if(DBG&&G)traceTap('stale-timestamp',{songTime:Math.round(songTime(t)),adjusted:Math.round(songTime(floor))});
   return floor;
 }
+// iOS アプリ（ios/ の入れ物）の中では、タッチをアプリ側で直接受け取ってここへ渡す。
+// Safari の仕組みは素早い2打目を捨てることがあるが、アプリが受けるタッチには抜けがない。
+// 演奏中はこちらだけを使い、同じタッチの DOM イベントは無視する。メニュー操作は従来どおり DOM で行う。
+const NATIVE_TOUCH=!!window.KASANE_NATIVE_TOUCH;
+function nativeTouchActive(){return NATIVE_TOUCH&&!!G&&!G.paused&&!G.finished&&!G.auto&&$('#pause').hidden;}
+window.kasaneNativeTouch=(list,viewW,viewH)=>{
+  if(!nativeTouchActive())return;
+  const sx=viewW>0?innerWidth/viewW:1,sy=viewH>0?innerHeight/viewH:1,now=performance.now();
+  for(const [x,y,age,id] of list){
+    const clientX=x*sx,clientY=y*sy,target=document.elementFromPoint(clientX,clientY);
+    if(!target||!stageInput.contains(target)||target.closest('.stage-quit'))continue;
+    const contact={clientX,clientY,target,identifier:'n'+id};
+    const role=stageHitRole(contact);
+    const t=now-clamp(Number(age)||0,0,500);
+    if(DBG){traceStageContact('native','start',contact,t,role);if(!role)dbg.outsidePads++;}
+    if(!role)continue;
+    if(DBG)dbg.touch++;
+    padPress(role,t);
+  }
+};
 function playTouchStart(input,role,t,source){
   t=freshTouchTime(t);
   const {clientX:x,clientY:y}=input;
@@ -5663,6 +5683,7 @@ stageInput.addEventListener('touchstart',event=>{
     const role=stageHitRole(contact);
     if(DBG&&traceStageContact('touch','start',contact,t,role)&&!role)dbg.outsidePads++;
     if(!role)continue;
+    if(nativeTouchActive()){event.preventDefault();continue;}
     if(DBG)dbg.touch++;
     // 既定動作を止めないと、iOS は1本目の指が乗っている間の2本目を自前のジェスチャー判定に回し、
     // そのタッチがページに届かないことがある（左右交互の連打で片側が丸ごと抜ける）。
@@ -5698,6 +5719,7 @@ stageInput.addEventListener('pointerdown',event=>{
   if(DBG&&event.pointerType==='touch')traceStageContact('pointer','down',event,inputTime(event),role);
   if(!role)return;
   if(event.pointerType==='touch'){
+    if(nativeTouchActive()){event.preventDefault();return;}
     if(DBG)dbg.pointer++;
     if(DBG_TOUCH_ONLY)return;
     event.preventDefault();
