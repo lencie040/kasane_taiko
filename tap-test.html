@@ -44,11 +44,16 @@
     const status=document.querySelector('#status'),counts=document.querySelector('#counts'),pads=document.querySelector('#pads');
     const options=new URLSearchParams(location.search);
     const passive=options.get('events')==='passive';
+    // ?viewport=fixed: 拡大できないビューポート（iOS のダブルタップ判定を止められるか確認する）
+    if(options.get('viewport')==='fixed')document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+    // ?ta=manipulation: パッドの touch-action を manipulation にする
+    if(options.get('ta'))for(const b of document.querySelectorAll('#pads button'))b.style.touchAction=options.get('ta');
+    document.querySelector('#mode').hidden=false;
+    document.querySelector('#mode').textContent=`設定: viewport=${options.get('viewport')||'標準'} / touch-action=${options.get('ta')||'none'} / events=${passive?'passive':'標準'}`;
     document.body.classList.toggle('middle',options.get('position')==='middle');
-    document.querySelector('#mode').hidden=!passive;
-    let audio,active=false,touch=0,pointer=0,clicks=0,cancels=0,outside=0,displayTimer;
+    let audio,active=false,left=0,right=0,touch=0,pointer=0,clicks=0,cancels=0,outside=0,displayTimer;
     const beat=.3;
-    function showCounts(){counts.textContent=`タッチ ${touch}回 ／ ポインター ${pointer}回 ／ クリック ${clicks}回 ／ 取消 ${cancels}回 ／ 枠外 ${outside}回`;}
+    function showCounts(){counts.textContent=`タッチ ${touch}回（左 ${left}・右 ${right}） ／ ポインター ${pointer}回 ／ クリック ${clicks}回 ／ 取消 ${cancels}回 ／ 枠外 ${outside}回`;}
     showCounts();
     function clickSound(time,frequency){
       const tone=audio.createOscillator(),gain=audio.createGain();
@@ -63,7 +68,7 @@
       try{
         audio??=new(window.AudioContext||window.webkitAudioContext)();
         await audio.resume();
-        touch=pointer=clicks=cancels=outside=0;showCounts();
+        touch=pointer=clicks=cancels=outside=left=right=0;showCounts();
         const first=audio.currentTime+.15;
         for(let i=0;i<8;i++)clickSound(first+i*beat,i===4?1600:900);
         status.textContent='準備。4拍聞いてから叩いてください。';
@@ -81,7 +86,11 @@
     pads.addEventListener('touchstart',event=>{
       if(!passive)event.preventDefault();
       if(!active)return;
-      touch+=[...event.changedTouches].filter(contact=>pads.contains(contact.target)).length;
+      for(const contact of event.changedTouches){
+        if(!pads.contains(contact.target))continue;
+        touch++;
+        if(contact.clientX<innerWidth/2)left++;else right++;
+      }
       showCounts();
     },{passive});
     pads.addEventListener('pointerdown',event=>{
