@@ -107,6 +107,7 @@ function createKasaneEditor(game) {
         <button id="edHome" class="btn">先頭</button>
         <label><input id="edMetro" type="checkbox"> メトロノーム</label>
         <label><input id="edHits" type="checkbox" checked> ノーツ音</label>
+        <label>再生速度<select id="edRate"><option value="1" selected>等速</option><option value="0.75">0.75倍</option><option value="0.5">0.5倍</option><option value="0.25">0.25倍</option></select></label>
         <output id="edTime"></output>
         <label>スナップ<select id="edSnap"></select></label>
         <label>表示幅<select id="edZoom"><option value="2000">2秒</option><option value="4000">4秒</option><option value="6000" selected>6秒</option><option value="12000">12秒</option><option value="24000">24秒</option></select></label>
@@ -569,30 +570,53 @@ function createKasaneEditor(game) {
     lastTick=cursor-1;
     if(playing)playing.notes=sorted();
   }
+  // 等速以外は音の高さを保つため <audio> の playbackRate で再生する。音源は WAV にして使い回す。
+  let slowAudio=null;
+  function slowAudioFor(value) {
+    if(slowAudio?.buffer!==value){
+      if(slowAudio)URL.revokeObjectURL(slowAudio.url);
+      const url=URL.createObjectURL(new Blob([toWav(value)],{type:'audio/wav'}));
+      slowAudio={buffer:value,url};
+    }
+    const element=new Audio(slowAudio.url);
+    element.preservesPitch=element.mozPreservesPitch=element.webkitPreservesPitch=true;
+    return element;
+  }
+  const playbackPosition=state=>state.element?state.element.currentTime*1000:state.from+(state.ac.currentTime-state.at)*1000;
   function play() {
     if(!buffer||playing)return;
-    const ac=game.audio();
     if(cursor>=buffer.duration*1000)moveView(0);
-    const source=ac.createBufferSource(),gain=ac.createGain();
-    source.buffer=buffer;gain.gain.value=.8;
-    source.connect(gain);gain.connect(ac.destination);
-    playing={source,ac,at:ac.currentTime,from:cursor,notes:[]};
+    const rate=Number(field('Rate').value)||1;
+    if(rate!==1){
+      const element=slowAudioFor(buffer);
+      element.volume=.8;element.playbackRate=rate;element.currentTime=cursor/1000;
+      playing={element,from:cursor,notes:[]};
+      element.addEventListener('ended',()=>{if(playing?.element===element)pause();});
+      element.play().catch(()=>{if(playing?.element===element)pause();});
+    }else{
+      const ac=game.audio();
+      const source=ac.createBufferSource(),gain=ac.createGain();
+      source.buffer=buffer;gain.gain.value=.8;
+      source.connect(gain);gain.connect(ac.destination);
+      playing={source,ac,at:ac.currentTime,from:cursor,notes:[]};
+      source.start(0,cursor/1000);
+    }
     resetPlaybackTimeline();
-    source.start(0,cursor/1000);
     field('Play').textContent='一時停止';raf=requestAnimationFrame(tick);
   }
   function pause() {
     if(!playing)return;
-    const {source,ac,at,from}=playing;
+    const state=playing;
     playing=null;cancelAnimationFrame(raf);raf=0;
-    moveView(Math.min(buffer?.duration*1000??length(),from+(ac.currentTime-at)*1000));
-    try{source.stop();}catch(e){}
+    moveView(Math.min(buffer?.duration*1000??length(),playbackPosition(state)));
+    if(state.element)state.element.pause();
+    else try{state.source.stop();}catch(e){}
     field('Play').textContent='再生';draw();
   }
   function tick() {
     if(!playing)return;
-    const {ac,at,from,notes}=playing;
-    const now=from+(ac.currentTime-at)*1000;
+    const {notes}=playing;
+    const now=playbackPosition(playing);
     if(now>=buffer.duration*1000){pause();return;}
     if(field('Metro').checked){
       const point=pointAt(now);
@@ -1277,6 +1301,7 @@ function createKasaneEditor(game) {
     e.preventDefault();e.stopPropagation();upload(file);
   });
   field('Play').onclick=()=>playing?pause():play();
+  field('Rate').onchange=()=>{if(playing){pause();play();}};
   field('Home').onclick=()=>seek(0,true);
   field('Snap').onchange=()=>{draft.snap=Number(field('Snap').value);mark();};
   field('Zoom').onchange=()=>{span=Number(field('Zoom').value);moveView(cursor,true);draw();};
