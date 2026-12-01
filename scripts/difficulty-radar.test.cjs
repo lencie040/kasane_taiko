@@ -25,3 +25,17 @@ test('short, irregular color combinations earn more technique than regular alter
   assert(fast.radarTechnique>regular.radarTechnique);
   assert(fast.radarTechnique>slower.radarTechnique);
 });
+
+test('a repeated short color unit earns less technique than an irregular one',()=>{
+  const learned=rate('ddk'.repeat(12),75),irregular=rate('ddkdkkdkddkdkkkdddkdkkdkdkddkkdkdd',75);
+  assert(learned.technique<irregular.technique*.6);
+});
+
+test('a long run at 16ths of 250 BPM or faster sets a minimum level',()=>{
+  const chart=run=>({targets:[...Array(40)].map((_,i)=>({type:'single',color:'dk'[i%2],speed:.001,
+    t:i<20?i*400:8000+(i-20<run?(i-20)*56:run*56+(i-20-run)*400)}))});
+  const level=run=>estimateKasaneDifficulty(chart(run),'oni').level;
+  assert(level(5)<9.5);
+  assert(level(7)>=10);
+  assert(level(11)>=10.3);
+});

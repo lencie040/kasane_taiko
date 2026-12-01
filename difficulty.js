@@ -14,7 +14,23 @@ function rhythmSubdivision(gap, beat) {
   return ticks % 2 === 0 ? 'ternary' : null;
 }
 
-function rhythmChange(gap, previous, earlier, subdivision, previousSubdivision, oldest) {
+// Players practise short repeating units (3-3 runs like dddkkk, ddk ddk,
+// long-short swing) until they read them as one shape. A unit counts as
+// learned once it has repeated; a 16th or 24th that breaks it does not.
+function repeatsWithPeriod(values, end, start, minPeriod, maxPeriod, same) {
+  for (let period = minPeriod; period <= maxPeriod; period++) {
+    // Require a full repeat of at least six notes so chance matches between
+    // two colors are rare (about 1 in 64 per period).
+    const span = Math.max(6, period);
+    if (end - period - span + 1 < start) continue;
+    let repeated = true;
+    for (let j = 0; j < span && repeated; j++) repeated = same(values[end - j], values[end - j - period]);
+    if (repeated) return true;
+  }
+  return false;
+}
+
+function rhythmChange(gap, previous, earlier, subdivision, previousSubdivision, familiar) {
   const shortest = Math.min(gap, previous);
   const longest = Math.max(gap, previous);
   if (shortest <= 0 || longest > 850 || similarIntervals(gap, previous)) return 0;
@@ -35,9 +51,19 @@ function rhythmChange(gap, previous, earlier, subdivision, previousSubdivision, 
   }
   const urgency = .35 + .65 * Math.max(0, Math.min(1, (380 - shortest) / 270));
   const predictable = earlier > 0 && similarIntervals(gap, earlier);
-  // A long-short swing that has already repeated is read as one pattern.
-  const swing = predictable && oldest > 0 && similarIntervals(previous, oldest);
-  return shift * urgency * (swing ? SWING_REPEAT : predictable ? .7 : 1);
+  return shift * urgency * (familiar ? FAMILIAR.rhythm : predictable ? .7 : 1);
+}
+
+// Minimum stars for an unbroken run of `notes` hits whose slowest interval is
+// `slowest` ms. Three to five fast hits fit around 8 stars, six about 8.8,
+// seven reach 10 and eleven or more 10.3 (16ths at 250 BPM = 60 ms).
+function fastRunMinimum(notes, slowest) {
+  if (notes < 6) return 0;
+  const effectiveBpm = 15000 / slowest;
+  const speed = Math.max(0, Math.min(1, (effectiveBpm - 240) / 10));
+  if (!speed) return 0;
+  const length = notes < 7 ? 8.8 : 10 + .3 * Math.min(1, (notes - 7) / 4);
+  return length - 1.5 * (1 - speed);
 }
 
 // Measurements use actual hit times so BPM changes and tuplets work the same in
@@ -46,7 +72,7 @@ function measureChartDifficulty(chart) {
   const targets = chart.targets;
   if (!targets.length) {
     return { burst:0, sustained:0, fastRunRate:0, quickThree:0, quickFive:0, pace:0, recovery:0, fastHitPressure:0, color:0, rhythm:0,
-      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, offbeatEntries:0, chords:0, chordReading:0,
+      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, fastRunFloor:0, offbeatEntries:0, chords:0, chordReading:0,
       speedChanges:0, lowScroll:0, highScroll:0, strikes:0 };
   }
 
@@ -58,14 +84,16 @@ function measureChartDifficulty(chart) {
   const scrollRates = [];
   const timing = chart.segs ?? [];
   const lastColorRuns = [0, 0, 0];
-  let previousMask = 0, priorGap = 0, earlierGap = 0, oldestGap = 0, run = 0, lastRun = 0;
+  let previousMask = 0, priorGap = 0, earlierGap = 0, run = 0, lastRun = 0;
+  const masks = [], gaps = [];
+  let phraseStart = 0;
   let timingIndex = 0, previousBeat = 0, previousSubdivision = null, previousOffbeat = false;
   let strikes = 0, chordStrikes = 0, chordReading = 0, color = 0, rhythm = 0, speedChanges = 0;
   let exposure = 0, recentColor = 0, recentRhythm = 0, peakColor = 0, peakRhythm = 0;
   let recentSwitching = 0, switchingExposure = 0, peakSwitching = 0;
   let offbeatEntries = 0, recentBinary = 0, recentTernary = 0, peakGridMix = 0;
   let quickThree = 0, quickFive = 0, fastRunRate = 0, recoveryMs = 0, fastHitPressure = 0;
-  let recentBig = 0, peakBig = 0;
+  let recentBig = 0, peakBig = 0, fastNotes = 1, fastSlowest = 0, fastRunFloor = 0;
 
   for (const [i, current] of targets.entries()) {
     const previous = targets[i - 1];
@@ -91,7 +119,10 @@ function measureChartDifficulty(chart) {
       if (previous?.type === 'chord' && previousMask !== mask) chordReading += .5 * hurried;
     }
     let colorCost = 0;
+    masks.push(mask);
+    gaps.push(gap);
     if (!previous || gap >= 500 || chord || previous.type === 'chord') {
+      phraseStart = i;
       run = 1;
       lastRun = 0;
       lastColorRuns.fill(0);
@@ -104,6 +135,7 @@ function measureChartDifficulty(chart) {
       const transitionSpeed = .14 + .86 * Math.max(0, Math.min(1, (195 - gap) / 130));
       colorCost = (.28 + (run > 1 ? .35 : 0) + (lastRun && lastRun !== run ? .3 : 0)
         + (changedLength ? .45 : 0)) * transitionSpeed;
+      if (repeatsWithPeriod(masks, i, phraseStart, 2, 6, (a, b) => a === b)) colorCost *= FAMILIAR.color;
       lastColorRuns[previousMask] = run;
       lastRun = run;
       run = 1;
@@ -112,7 +144,8 @@ function measureChartDifficulty(chart) {
     const segment = timing[timingIndex];
     const beat = segment?.bl ?? 0;
     const subdivision = beat === previousBeat ? rhythmSubdivision(gap, beat) : null;
-    const rhythmCost = rhythmChange(gap, priorGap, earlierGap, subdivision, previousSubdivision, oldestGap);
+    const familiarRhythm = repeatsWithPeriod(gaps, i, phraseStart + 1, 2, 6, similarIntervals);
+    const rhythmCost = rhythmChange(gap, priorGap, earlierGap, subdivision, previousSubdivision, familiarRhythm);
     const halfBeats = beat > 0 ? (current.t - segment.rt) * 2 / beat : 0;
     const offbeat = Math.abs(halfBeats - Math.round(halfBeats)) >= .42;
     if (subdivision === 'standard' && offbeat && !previousOffbeat && gap >= beat * .375 && gap <= beat * 1.5) {
@@ -142,6 +175,16 @@ function measureChartDifficulty(chart) {
     const bigCost = previous && !chord && current.big ? Math.max(0, Math.min(1, (200 - gap) / 100)) : 0;
     recentBig = recentBig * decay + bigCost;
     peakBig = Math.max(peakBig, recentBig / sample);
+    // Unbroken runs at 16ths of about 250 BPM or faster are hard to hit at
+    // all; long ones set a minimum level regardless of the rest of the chart.
+    if (previous && gap <= 66) {
+      fastNotes++;
+      fastSlowest = Math.max(fastSlowest, gap);
+      fastRunFloor = Math.max(fastRunFloor, fastRunMinimum(fastNotes, fastSlowest));
+    } else {
+      fastNotes = 1;
+      fastSlowest = 0;
+    }
     // Mixing binary and ternary subdivisions within a phrase remains hard
     // when ordinary notes separate their fastest groups.
     recentBinary = recentBinary * decay + (subdivision === 'binary' ? 1 : 0);
@@ -152,7 +195,6 @@ function measureChartDifficulty(chart) {
     }
     if (current.speed > 0) scrollRates.push(current.speed * 240000);
     previousMask = mask;
-    oldestGap = earlierGap;
     earlierGap = priorGap;
     priorGap = gap;
     previousBeat = beat;
@@ -195,7 +237,7 @@ function measureChartDifficulty(chart) {
   scrollRates.sort((a, b) => a - b);
   const scrollAt = p => scrollRates[Math.floor((scrollRates.length - 1) * p)] || 0;
   return { burst, sustained, fastRunRate, quickThree, quickFive, pace:charges.reduce((a, b) => a + b, 0) * 1000 / duration,
-    color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix, peakBig,
+    color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix, peakBig, fastRunFloor,
     offbeatEntries:offbeatEntries / targets.length,
     chords:chordStrikes / strikes, chordReading:chordReading / targets.length,
     speedChanges:speedChanges / targets.length, lowScroll:scrollAt(.15), highScroll:scrollAt(.85), strikes,
@@ -328,7 +370,10 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
     rhythm:W.rhythm * rhythmPattern + W.offbeat * offbeat, visibility,
     simultaneous:gimmickWeight * simultaneous, sealed:gimmickWeight * sealed,
   };
-  const load = W.offset + parts.quantity + parts.technique + parts.rhythm + parts.visibility + parts.simultaneous + parts.sealed;
+  const raw = W.offset + parts.quantity + parts.technique + parts.rhythm + parts.visibility + parts.simultaneous + parts.sealed;
+  // A long fast run lifts the volume part up to its minimum level.
+  parts.quantity += Math.max(0, f.fastRunFloor - raw);
+  const load = Math.max(raw, f.fastRunFloor);
   // Above 11, a tenth needs more load near 11 but keeps rising for the
   // hardest charts instead of levelling off.
   const upperLoad = Math.max(0, load - 11);
@@ -346,8 +391,8 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
     radarRhythm:parts.rhythm / R.rhythm, radarGimmick };
 }
 
-const SWING_REPEAT = .3;
-const GRID_SWITCH = .2;
+const FAMILIAR = { color:.35, rhythm:.3 };
+const GRID_SWITCH = 1;
 const STAR_WEIGHTS = { offset:-1.2, burst:1.07, short:.82, steady:.72, hand:.95,
   color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.28, top:.32 };
 const RADAR_SCALE = { volumeFloor:4.07, volume:9.85, technique:1.37, rhythm:.58 };
