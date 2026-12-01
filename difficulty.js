@@ -66,13 +66,23 @@ function fastRunMinimum(notes, slowest) {
   return length - 1.5 * (1 - speed);
 }
 
+// Minimum stars for an unbroken stream with `changes` color changes that are
+// not part of a repeating unit, at an average interval of `meanGap` ms.
+// About 32 such changes at 70 ms (IT23 no Theme [Kuro]) reach 11.
+function memorisedStreamMinimum(changes, meanGap) {
+  const speed = Math.max(0, Math.min(1, (95 - meanGap) / 30));
+  const amount = changes * speed;
+  if (amount < 12) return 0;
+  return 9 + 2 * Math.min(1, (amount - 12) / 20);
+}
+
 // Measurements use actual hit times so BPM changes and tuplets work the same in
 // the editor and in the library. A large single is playable with one hand.
 function measureChartDifficulty(chart) {
   const targets = chart.targets;
   if (!targets.length) {
     return { burst:0, sustained:0, fastRunRate:0, quickThree:0, quickFive:0, pace:0, recovery:0, fastHitPressure:0, color:0, rhythm:0,
-      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, fastRunFloor:0, offbeatEntries:0, chords:0, chordReading:0,
+      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, fastRunFloor:0, streamFloor:0, offbeatEntries:0, chords:0, chordReading:0,
       speedChanges:0, lowScroll:0, highScroll:0, strikes:0 };
   }
 
@@ -94,6 +104,7 @@ function measureChartDifficulty(chart) {
   let offbeatEntries = 0, recentBinary = 0, recentTernary = 0, peakGridMix = 0;
   let quickThree = 0, quickFive = 0, fastRunRate = 0, recoveryMs = 0, fastHitPressure = 0;
   let recentBig = 0, peakBig = 0, fastNotes = 1, fastSlowest = 0, fastRunFloor = 0;
+  let streamChanges = 0, streamGaps = 0, streamNotes = 1, streamFloor = 0;
 
   for (const [i, current] of targets.entries()) {
     const previous = targets[i - 1];
@@ -136,6 +147,7 @@ function measureChartDifficulty(chart) {
       colorCost = (.28 + (run > 1 ? .35 : 0) + (lastRun && lastRun !== run ? .3 : 0)
         + (changedLength ? .45 : 0)) * transitionSpeed;
       if (repeatsWithPeriod(masks, i, phraseStart, 2, 6, (a, b) => a === b, 6)) colorCost *= FAMILIAR.color;
+      else if (gap <= 90) streamChanges++;
       lastColorRuns[previousMask] = run;
       lastRun = run;
       run = 1;
@@ -184,6 +196,17 @@ function measureChartDifficulty(chart) {
     } else {
       fastNotes = 1;
       fastSlowest = 0;
+    }
+    // A long stream without a rest and without a repeating color unit has to
+    // be memorised: one slip early on throws off everything after it.
+    if (previous && gap <= 90 && !chord) {
+      streamNotes++;
+      streamGaps += gap;
+      streamFloor = Math.max(streamFloor, memorisedStreamMinimum(streamChanges, streamGaps / (streamNotes - 1)));
+    } else {
+      streamNotes = 1;
+      streamGaps = 0;
+      streamChanges = 0;
     }
     // Mixing binary and ternary subdivisions within a phrase remains hard
     // when ordinary notes separate their fastest groups.
@@ -237,7 +260,7 @@ function measureChartDifficulty(chart) {
   scrollRates.sort((a, b) => a - b);
   const scrollAt = p => scrollRates[Math.floor((scrollRates.length - 1) * p)] || 0;
   return { burst, sustained, fastRunRate, quickThree, quickFive, pace:charges.reduce((a, b) => a + b, 0) * 1000 / duration,
-    color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix, peakBig, fastRunFloor,
+    color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix, peakBig, fastRunFloor, streamFloor,
     offbeatEntries:offbeatEntries / targets.length,
     chords:chordStrikes / strikes, chordReading:chordReading / targets.length,
     speedChanges:speedChanges / targets.length, lowScroll:scrollAt(.15), highScroll:scrollAt(.85), strikes,
@@ -371,9 +394,10 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
     simultaneous:gimmickWeight * simultaneous, sealed:gimmickWeight * sealed,
   };
   const raw = W.offset + parts.quantity + parts.technique + parts.rhythm + parts.visibility + parts.simultaneous + parts.sealed;
-  // A long fast run lifts the volume part up to its minimum level.
-  parts.quantity += Math.max(0, f.fastRunFloor - raw);
-  const load = Math.max(raw, f.fastRunFloor);
+  // A long fast run or memorised stream lifts the volume part to its minimum.
+  const floor = Math.max(f.fastRunFloor, f.streamFloor);
+  parts.quantity += Math.max(0, floor - raw);
+  const load = Math.max(raw, floor);
   // Above 11, a tenth needs more load near 11 but keeps rising for the
   // hardest charts instead of levelling off.
   const upperLoad = Math.max(0, load - 11);

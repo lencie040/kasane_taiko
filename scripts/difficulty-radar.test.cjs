@@ -39,3 +39,11 @@ test('a long run at 16ths of 250 BPM or faster sets a minimum level',()=>{
   assert(level(7)>=10);
   assert(level(11)>=10.3);
 });
+
+test('a long fast stream of irregular colors without a rest sets a minimum level',()=>{
+  const colors='ddkdkkdkddkdkkkdddkdkkdkdkddkkdkddkkdkdddkkdkdkkdddkdkkddkdkdkkdkdd'.repeat(2);
+  const stream=estimateKasaneDifficulty({targets:[...colors].map((color,i)=>({type:'single',t:i*70,color,speed:.001}))},'oni');
+  const learned=estimateKasaneDifficulty({targets:[...'ddk'.repeat(45)].map((color,i)=>({type:'single',t:i*70,color,speed:.001}))},'oni');
+  assert(stream.level>=10.8);
+  assert(stream.level>learned.level);
+});
