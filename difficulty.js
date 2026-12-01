@@ -14,7 +14,7 @@ function rhythmSubdivision(gap, beat) {
   return ticks % 2 === 0 ? 'ternary' : null;
 }
 
-function rhythmChange(gap, previous, earlier, subdivision, previousSubdivision) {
+function rhythmChange(gap, previous, earlier, subdivision, previousSubdivision, oldest) {
   const shortest = Math.min(gap, previous);
   const longest = Math.max(gap, previous);
   if (shortest <= 0 || longest > 850 || similarIntervals(gap, previous)) return 0;
@@ -31,11 +31,13 @@ function rhythmChange(gap, previous, earlier, subdivision, previousSubdivision) 
     shift *= .24 + .5 * fast + .64 * irregular;
   } else if (subdivision && previousSubdivision && subdivision !== previousSubdivision
     && (subdivision === 'ternary' || previousSubdivision === 'ternary')) {
-    shift += .4 + .15 * (subdivision === 'binary' || previousSubdivision === 'binary');
+    shift += GRID_SWITCH * (.4 + .15 * (subdivision === 'binary' || previousSubdivision === 'binary'));
   }
   const urgency = .35 + .65 * Math.max(0, Math.min(1, (380 - shortest) / 270));
   const predictable = earlier > 0 && similarIntervals(gap, earlier);
-  return shift * urgency * (predictable ? .7 : 1);
+  // A long-short swing that has already repeated is read as one pattern.
+  const swing = predictable && oldest > 0 && similarIntervals(previous, oldest);
+  return shift * urgency * (swing ? SWING_REPEAT : predictable ? .7 : 1);
 }
 
 // Measurements use actual hit times so BPM changes and tuplets work the same in
@@ -56,7 +58,7 @@ function measureChartDifficulty(chart) {
   const scrollRates = [];
   const timing = chart.segs ?? [];
   const lastColorRuns = [0, 0, 0];
-  let previousMask = 0, priorGap = 0, earlierGap = 0, run = 0, lastRun = 0;
+  let previousMask = 0, priorGap = 0, earlierGap = 0, oldestGap = 0, run = 0, lastRun = 0;
   let timingIndex = 0, previousBeat = 0, previousSubdivision = null, previousOffbeat = false;
   let strikes = 0, chordStrikes = 0, chordReading = 0, color = 0, rhythm = 0, speedChanges = 0;
   let exposure = 0, recentColor = 0, recentRhythm = 0, peakColor = 0, peakRhythm = 0;
@@ -110,7 +112,7 @@ function measureChartDifficulty(chart) {
     const segment = timing[timingIndex];
     const beat = segment?.bl ?? 0;
     const subdivision = beat === previousBeat ? rhythmSubdivision(gap, beat) : null;
-    const rhythmCost = rhythmChange(gap, priorGap, earlierGap, subdivision, previousSubdivision);
+    const rhythmCost = rhythmChange(gap, priorGap, earlierGap, subdivision, previousSubdivision, oldestGap);
     const halfBeats = beat > 0 ? (current.t - segment.rt) * 2 / beat : 0;
     const offbeat = Math.abs(halfBeats - Math.round(halfBeats)) >= .42;
     if (subdivision === 'standard' && offbeat && !previousOffbeat && gap >= beat * .375 && gap <= beat * 1.5) {
@@ -150,6 +152,7 @@ function measureChartDifficulty(chart) {
     }
     if (current.speed > 0) scrollRates.push(current.speed * 240000);
     previousMask = mask;
+    oldestGap = earlierGap;
     earlierGap = priorGap;
     priorGap = gap;
     previousBeat = beat;
@@ -343,8 +346,10 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
     radarRhythm:parts.rhythm / R.rhythm, radarGimmick };
 }
 
+const SWING_REPEAT = .3;
+const GRID_SWITCH = .2;
 const STAR_WEIGHTS = { offset:-1.2, burst:1.07, short:.82, steady:.72, hand:.95,
-  color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.28, top:.55 };
+  color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.28, top:.32 };
 const RADAR_SCALE = { volumeFloor:4.07, volume:9.85, technique:1.37, rhythm:.58 };
 const chartDifficultyMeasurements = new WeakMap();
 
