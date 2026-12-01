@@ -1713,11 +1713,13 @@ function monthlyPeriod(date=new Date()){
   const parts=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit'}).formatToParts(date);
   return parts.find(p=>p.type==='year').value+'-'+parts.find(p=>p.type==='month').value;
 }
+// [名前, 1・2曲目の★下限, 上限, 3曲目の★下限, 上限]（3曲目を省略すると1・2曲目と同じ）
+// ★10は九段から、★11は名人の3曲目から。
 const MONTHLY_LEVELS=[
   ['五級',1,4],['四級',3,5],['三級',4,6],['二級',5,7],['一級',5,7],
   ['初段',6,7],['二段',7,8],['三段',7,8],['四段',8,9],['五段',8,9],
-  ['六段',8,9.5],['七段',9,10],['八段',9,10.3],['九段',9,10.7],['十段',10.1,11.3],
-  ['玄人',10.6,11.3],['名人',10.9,11.4],['超人',11.1,11.5],['達人',11.3,11.5]
+  ['六段',8,9.5],['七段',9,9.7,9,9.9],['八段',9.3,9.9],['九段',9.7,10.4,9.7,10.6],['十段',10,10.7,10,10.9],
+  ['玄人',10.3,10.9],['名人',10.6,10.9,11,11.3],['超人',11,11.5,11,11.7],['達人',11.4,11.8,11.4,12.9]
 ];
 const FIRST_DAN=5,TENTH_DAN=14,KUROUTO=15,TATSUJIN=18;
 const chartProfiles=new WeakMap();
@@ -1792,9 +1794,11 @@ function monthlyDans(charts,period){
   let owners=new Map();
   const ranks=[];
   for(let rank=MONTHLY_LEVELS.length-1;rank>=0;rank--){
-    const [name,min,max]=MONTHLY_LEVELS[rank];
+    const [name,firstMin,firstMax,lastMin=firstMin,lastMax=firstMax]=MONTHLY_LEVELS[rank];
+    const slotRanges=[[firstMin,firstMax],[firstMin,firstMax],[lastMin,lastMax]];
+    const min=Math.min(firstMin,lastMin),max=Math.max(firstMax,lastMax);
     const candidates=pool.filter(({chart,sealed})=>
-      inLevelRange(chart.level,[min,max])&&(!sealed||rank>=KUROUTO)&&
+      slotRanges.some(range=>inLevelRange(chart.level,range))&&(!sealed||rank>=KUROUTO)&&
       (rank<FIRST_DAN+2||['oni','ura'].includes(chart.course)));
     if(candidates.length<3||!candidates.some(c=>c.drumroll))continue;
 
@@ -1814,7 +1818,9 @@ function monthlyDans(charts,period){
     const ordered=[0,1,2].map(role=>[...candidates].sort((a,b)=>scores.get(b.chart)[role]-scores.get(a.chart)[role]));
     let best=null;
     for(let anchor=0;anchor<3;anchor++){
-      const slots=ordered.map((list,index)=>({candidates:list.filter(c=>index!==anchor||c.drumroll).map(c=>c.chart)}));
+      const slots=ordered.map((list,index)=>({candidates:list.filter(c=>
+        inLevelRange(c.chart.level,slotRanges[index])&&(index!==anchor||c.drumroll)).map(c=>c.chart)}));
+      if(slots.some(slot=>!slot.candidates.length))continue;
       const trial=new Map(owners);
       function assign(slot,seen){
         for(const chart of slot.candidates){
