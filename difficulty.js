@@ -44,7 +44,7 @@ function measureChartDifficulty(chart) {
   const targets = chart.targets;
   if (!targets.length) {
     return { burst:0, sustained:0, fastRunRate:0, quickThree:0, quickFive:0, pace:0, recovery:0, fastHitPressure:0, color:0, rhythm:0,
-      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, offbeatEntries:0, chords:0, chordReading:0,
+      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, offbeatEntries:0, chords:0, chordReading:0,
       speedChanges:0, lowScroll:0, highScroll:0, strikes:0 };
   }
 
@@ -63,6 +63,7 @@ function measureChartDifficulty(chart) {
   let recentSwitching = 0, switchingExposure = 0, peakSwitching = 0;
   let offbeatEntries = 0, recentBinary = 0, recentTernary = 0, peakGridMix = 0;
   let quickThree = 0, quickFive = 0, fastRunRate = 0, recoveryMs = 0, fastHitPressure = 0;
+  let recentBig = 0, peakBig = 0;
 
   for (const [i, current] of targets.entries()) {
     const previous = targets[i - 1];
@@ -134,6 +135,11 @@ function measureChartDifficulty(chart) {
     const sample = Math.max(4, exposure);
     peakColor = Math.max(peakColor, recentColor / sample);
     peakRhythm = Math.max(peakRhythm, recentRhythm / sample);
+    // Large notes that follow quickly leave little time to bring both hands
+    // back for the next large note.
+    const bigCost = previous && !chord && current.big ? Math.max(0, Math.min(1, (200 - gap) / 100)) : 0;
+    recentBig = recentBig * decay + bigCost;
+    peakBig = Math.max(peakBig, recentBig / sample);
     // Mixing binary and ternary subdivisions within a phrase remains hard
     // when ordinary notes separate their fastest groups.
     recentBinary = recentBinary * decay + (subdivision === 'binary' ? 1 : 0);
@@ -186,29 +192,11 @@ function measureChartDifficulty(chart) {
   scrollRates.sort((a, b) => a - b);
   const scrollAt = p => scrollRates[Math.floor((scrollRates.length - 1) * p)] || 0;
   return { burst, sustained, fastRunRate, quickThree, quickFive, pace:charges.reduce((a, b) => a + b, 0) * 1000 / duration,
-    color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix,
+    color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix, peakBig,
     offbeatEntries:offbeatEntries / targets.length,
     chords:chordStrikes / strikes, chordReading:chordReading / targets.length,
     speedChanges:speedChanges / targets.length, lowScroll:scrollAt(.15), highScroll:scrollAt(.85), strikes,
     recovery:recoveryMs / Math.max(1, span), fastHitPressure:fastHitPressure / Math.max(1, targets.length - 1) };
-}
-
-function chartRadarVolume(measurements, repeatedHandLoad) {
-  const { sustained, fastRunRate, pace, recovery, fastHitPressure, strikes } = measurements;
-  const sustainedPace = .48 * sustained + .32 * fastRunRate + .20 * pace;
-  const effectivePace = (sustainedPace + .24 * fastHitPressure) * (1 - .45 * recovery);
-  // Keep room above ordinary densities for changes between fast hit intervals.
-  const steadyScore = Math.min(1, effectivePace / 14);
-  const speedScore = Math.max(0, effectivePace - 14) / 12;
-  const paceScore = .68 * steadyScore + .32 * speedScore;
-  const countScore = 1 - 2 ** (-strikes / 100);
-  return .90 * paceScore + .10 * countScore + .12 * repeatedHandLoad;
-}
-
-function chartRadarTechnique(technique) {
-  const score = technique / 2.45;
-  // No saturation: values above 1 (100) keep growing, up to the radar's 1.5 (150) cap.
-  return score;
 }
 
 // The expected one-hand pace rises with the chart's baseline skill level.
@@ -301,8 +289,9 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   const recoveryDiscount = Math.min(.55, 1.05 * f.recovery * sustainedShare);
   const sustainedWork = (1.30 * Math.log1p(effectiveSustained) + endurance) * (1 - recoveryDiscount);
   const highSpeedWork = .50 * Math.log1p(f.fastHitPressure / 2.4) * (1 - f.recovery);
-  const quantity = 2.45 * Math.log1p(effectiveBurst) + .27 * Math.log1p(f.pace)
-    + .25 * Math.log1p(f.strikes / 140) + shortBurst + sustainedWork + highSpeedWork;
+  const burstWork = 2.45 * Math.log1p(effectiveBurst);
+  const steadyWork = .27 * Math.log1p(f.pace) + .25 * Math.log1p(f.strikes / 140) + sustainedWork + highSpeedWork;
+  const quantity = burstWork + shortBurst + steadyWork;
   const patternWeight = .70 + .30 * Math.min(1, f.burst / 13);
   const colorTechnique = patternWeight * (1.35 * f.color + 1.35 * f.peakColor);
   const syncopation = .95 * Math.tanh(19.5 * Math.max(0, f.offbeatEntries - .025));
@@ -325,11 +314,14 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   const gimmickWeight = 1.5;
   const radarGimmick = simultaneous / .85 + sealed / 1.5;
   // Star weights are calibrated against the hand-assigned levels in
-  // content/csv/charts.csv (10-fold cross-validated). Players rate rhythm
-  // irregularity and off-beat entries lower than density and color changes.
+  // content/csv/charts.csv (10-fold cross-validated) and the author's list of
+  // over- and underrated charts. Players weigh the densest second and color
+  // changes at the tightest spots more than average color variety, sustained
+  // density or rhythm irregularity.
   const W = STAR_WEIGHTS;
   const parts = {
-    quantity:W.quantity * (quantity + repeatedHandLoad), technique:colorTechnique,
+    quantity:W.burst * burstWork + W.short * shortBurst + W.steady * steadyWork + W.hand * repeatedHandLoad,
+    technique:W.color * colorTechnique + W.switching * f.peakSwitching + W.big * f.peakBig,
     rhythm:W.rhythm * rhythmPattern + W.offbeat * offbeat, visibility,
     simultaneous:gimmickWeight * simultaneous, sealed:gimmickWeight * sealed,
   };
@@ -344,15 +336,21 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   const level = course === 'kasane'
     ? Math.max(1, Math.min(10, Math.round(1 + (kasaneLoad - 4) * .83 + 2.1 * f.chords)))
     : Math.max(1, Math.min(course === 'sealed' ? 12.9 : Infinity, Math.round(stars * 10) / 10));
-  return { level, burst:f.burst, ...parts, radarRhythm:rhythm,
-    radarVolume:chartRadarVolume(f, repeatedHandLoad), radarTechnique:chartRadarTechnique(colorTechnique + 1.4 * f.peakSwitching), radarGimmick };
+  // The radar shows the same weighted contributions that make up the stars,
+  // scaled so the library's strongest charts reach about 100.
+  const R = RADAR_SCALE;
+  return { level, burst:f.burst, ...parts,
+    radarVolume:(parts.quantity - R.volumeFloor) / R.volume, radarTechnique:parts.technique / R.technique,
+    radarRhythm:parts.rhythm / R.rhythm, radarGimmick };
 }
 
-const STAR_WEIGHTS = { offset:-1.25, quantity:.93, rhythm:.58, offbeat:.69, upper:.42 };
+const STAR_WEIGHTS = { offset:-1.2, burst:1.07, short:.82, steady:.72, hand:.95,
+  color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.32 };
+const RADAR_SCALE = { volumeFloor:4.07, volume:9.85, technique:1.37, rhythm:.58 };
 const chartDifficultyMeasurements = new WeakMap();
 
 function chartRadarScores(rating) {
-  return [rating.radarVolume, rating.radarTechnique, (rating.radarRhythm ?? rating.rhythm) / 2.15,
+  return [rating.radarVolume, rating.radarTechnique, rating.radarRhythm,
     rating.visibility / .48, rating.radarGimmick]
     .map(value => Math.round(Math.max(0, Math.min(1.5, value)) * 100));
 }
