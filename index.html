@@ -1722,6 +1722,9 @@ const MONTHLY_LEVELS=[
   ['玄人',10.4,10.8,10.6,10.9],['名人',10.7,10.9,11,11.3],['超人',11,11.5,11,11.7],['達人',11.4,11.8,11.4,12.9]
 ];
 const FIRST_DAN=5,TENTH_DAN=14,KUROUTO=15,TATSUJIN=18;
+// 合格に必要な連打の速さ（16分相当のBPM。1秒あたりの打数はBPM÷15）。金合格はその1.25倍。MONTHLY_LEVELSと同じ並び。
+const MONTHLY_ROLL_BPM=[72,72,72,105,150,210,220,220,230,240,255,255,255,255,255,285,305,330,345];
+const monthlyRollSpeed=rank=>MONTHLY_ROLL_BPM[rank]/15;
 const chartProfiles=new WeakMap();
 function chartProfile(chart){
   if(chartProfiles.has(chart))return chartProfiles.get(chart);
@@ -1763,15 +1766,16 @@ function monthlyConditions(rank,songs){
   const notes=songs.reduce((total,chart)=>total+chart.stats.notes,0);
   if(rank<FIRST_DAN){
     const roll=(speed)=>songs.reduce((total,chart)=>total+estimateDrumroll(chart,speed),0);
-    const hits=tier('hits','>=',Math.floor(notes*([.76,.79,.82,.85,.88][rank])+roll(4)),
-      Math.ceil(notes*.94+roll(5.5)),false);
+    const speed=monthlyRollSpeed(rank);
+    const hits=tier('hits','>=',Math.floor(notes*([.76,.79,.82,.85,.88][rank])+roll(speed)),
+      Math.ceil(notes*.94+roll(speed*1.25)),false);
     return rank===0?[hits]:[tier('bad','<=',[0,25,20,15,13][rank],[0,15,13,10,8][rank]),hits];
   }
   const rolls=(speed)=>Math.max(1,songs.reduce((total,chart)=>total+estimateDrumroll(chart,speed),0));
-  const speed=(rank===TATSUJIN?6.5:5.3)+(rank-FIRST_DAN)*.42;
+  const speed=monthlyRollSpeed(rank);
   const [redGauge,goldGauge]=rank===TATSUJIN?[100,100]:rank<10?[92,96]:rank<TENTH_DAN?[96,98]:[98,99];
   const gauge=tier('gauge','>=',redGauge,goldGauge);
-  const drumroll=tier('roll','>=',rolls(speed),rolls(speed+1.5),false);
+  const drumroll=tier('roll','>=',rolls(speed),rolls(speed*1.25),false);
   if(rank===TATSUJIN)return [gauge,{key:'ok',op:'<=',red:{v:7,pct:false},gold:{v:0,pct:true}},
     {key:'bad',op:'<=',red:{v:2,pct:false},gold:{v:0,pct:true}},drumroll];
   if(rank>=TENTH_DAN){
@@ -1845,7 +1849,8 @@ function monthlyDans(charts,period){
 }
 function monthlyDan(period,rank,songs){
   return finishDan({id:period+'-v2-'+rank+'-'+songs.map(c=>c.uid).join('|'),
-    src:'monthly',period,name:MONTHLY_LEVELS[rank][0],rank,songs,refs:[],conds:monthlyConditions(rank,songs)});
+    src:'monthly',period,name:MONTHLY_LEVELS[rank][0],rank,songs,refs:[],conds:monthlyConditions(rank,songs),
+    rollSpeed:monthlyRollSpeed(rank)});
 }
 // その月に一度決まった課題曲はブラウザに保存し、新曲が増えても入れ替えない。
 // 課題曲が消えた段位だけ選び直し、まだ出ていない段位は空いている譜面でそろえば追加する。
@@ -3953,13 +3958,20 @@ function press(role,t,auto){
   if(tg.color!==color){judge(tg,'bad',off,'color');return;}
   const kind=a<=W.good?'good':a<=W.ok?'ok':'bad';judge(tg,kind,off);
   if(tg.big&&!tg.noise&&kind!=='bad')G.absorb={color,role,t,noteTime:tg.t,pts:kind==='ok'?Math.floor(G.base/20)*10:G.base};}
+// 段位の金合格の連打にオートが届くよう、段位中だけ金合格の速さの1.15倍まで上げる。
+function autoRollGap(roll){const base=roll.type==='balloon'?45:50,need=D?.dan?.rollSpeed;
+  return need?Math.min(base,1000/(need*1.25*1.15)):base;}
+// 予定時刻を前回の予定＋間隔で進め、フレームの刻みに関係なく平均で狙った速さを保つ。
+function autoRollDue(roll,now){const gap=autoRollGap(roll),last=roll.autoLast;
+  if(last!=null&&now-last<gap)return false;
+  roll.autoLast=last!=null&&now-last<2*gap?last+gap:now;return true;}
 function autoplayRows(now){const T=G.targets,played={};
   for(let i=G.cursor;i<T.length;i++){const tg=T[i];if(tg.t>now)break;if(tg.judged||tg.autoDone)continue;tg.autoDone=true;
     G.autoSide^=1;const sd=G.autoSide,role=tg.noise?noiseRole(tg):(tg.color==='d'?(sd?'donL':'donR'):(sd?'kaL':'kaR'));
     G.flash[role]=performance.now();if(!played[tg.color]){played[tg.color]=1;playSE(tg.color==='d'?'don':'ka');}
     judge(tg,'good',0);}
   for(const r of G.rolls){if(r.done||now<r.t||now>r.end)continue;
-    if(now-(r.autoLast??-1e9)>=(r.type==='balloon'?45:50)){r.autoLast=now;G.autoSide^=1;const role=G.autoSide?'donL':'donR';G.flash[role]=performance.now();rollHit(r,'d');}}}
+    if(autoRollDue(r,now)){G.autoSide^=1;const role=G.autoSide?'donL':'donR';G.flash[role]=performance.now();rollHit(r,'d');}}}
 function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.targets;
   for(let i=G.cursor;i<T.length;i++){const tg=T[i];if(tg.t>now)break;if(tg.judged||tg.autoDone)continue;tg.autoDone=true;
     if(tg.type==='chord'&&tg.notes.some(n=>n.noise)){tg.notes.forEach(n=>press(noiseRole(n),tg.t,true));}
@@ -3969,7 +3981,7 @@ function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.
       if(tg.big)press(tg.color==='d'?(s?'donR':'donL'):(s?'kaR':'kaL'),tg.t+1,true);}}
   let nextT=Infinity;for(let i=G.cursor;i<T.length;i++)if(!T[i].judged){nextT=T[i].t;break;}
   for(const r of G.rolls){if(r.done||now<r.t||now>r.end)continue;if(nextT-now<G.win.bad+10)continue;
-    if(now-(r.autoLast??-1e9)>=(r.type==='balloon'?45:50)){r.autoLast=now;G.autoSide^=1;press(G.autoSide?'donL':'donR',now,true);}}}
+    if(autoRollDue(r,now)){G.autoSide^=1;press(G.autoSide?'donL':'donR',now,true);}}}
 function expireTargets(t){
   const T=G.targets;
   while(G.cursor<T.length){const tg=T[G.cursor];if(tg.judged){G.cursor++;continue;}if(tg===G.openChord)break;
