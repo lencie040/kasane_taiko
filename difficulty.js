@@ -66,6 +66,14 @@ function fastRunMinimum(notes, slowest) {
   return length - 1.5 * (1 - speed);
 }
 
+// Minimum stars when 16th groups of 3-5 hits at `speed` effective BPM appear
+// `count` times inside a fast 8th stream: 10.4 from one, up to 10.7.
+function insertedBurstMinimum(count, speed) {
+  const pace = Math.max(0, Math.min(1, (speed - 280) / 20));
+  if (!count || !pace) return 0;
+  return 10.4 + .3 * Math.min(1, (count - 1) / 9) - 1.5 * (1 - pace);
+}
+
 // Minimum stars for an unbroken stream with `changes` color changes that are
 // not part of a repeating unit, at an average interval of `meanGap` ms.
 // About 32 such changes at 70 ms (IT23 no Theme [Kuro]) reach 11.
@@ -82,7 +90,7 @@ function measureChartDifficulty(chart) {
   const targets = chart.targets;
   if (!targets.length) {
     return { burst:0, sustained:0, fastRunRate:0, quickThree:0, quickFive:0, pace:0, recovery:0, fastHitPressure:0, color:0, rhythm:0,
-      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, fastRunFloor:0, streamFloor:0, offbeatEntries:0, chords:0, chordReading:0,
+      peakColor:0, peakSwitching:0, peakRhythm:0, peakGridMix:0, peakBig:0, fastRunFloor:0, streamFloor:0, insertFloor:0, offbeatEntries:0, chords:0, chordReading:0,
       speedChanges:0, lowScroll:0, highScroll:0, strikes:0 };
   }
 
@@ -105,6 +113,7 @@ function measureChartDifficulty(chart) {
   let quickThree = 0, quickFive = 0, fastRunRate = 0, recoveryMs = 0, fastHitPressure = 0;
   let recentBig = 0, peakBig = 0, fastNotes = 1, fastSlowest = 0, fastRunFloor = 0;
   let streamChanges = 0, streamGaps = 0, streamNotes = 1, streamFloor = 0;
+  let burstStart = -1, insertCount = 0, insertSpeed = 0;
 
   for (const [i, current] of targets.entries()) {
     const previous = targets[i - 1];
@@ -197,6 +206,21 @@ function measureChartDifficulty(chart) {
       fastNotes = 1;
       fastSlowest = 0;
     }
+    // A short 16th group (3-5 hits) dropped into an already fast 8th stream
+    // forces a sudden change of hand speed in both directions.
+    if (previous && gap <= 62) {
+      if (burstStart < 0) burstStart = i - 1;
+    } else if (burstStart >= 0) {
+      const hits = i - burstStart;
+      const before = burstStart > 0 ? targets[burstStart].t - targets[burstStart - 1].t : Infinity;
+      let fastest = 0;
+      for (let j = burstStart + 1; j < i; j++) fastest = Math.max(fastest, targets[j].t - targets[j - 1].t);
+      if (hits >= 3 && hits <= 5 && Math.max(before, gap) <= 112 && Math.min(before, gap) >= 1.6 * fastest) {
+        insertCount++;
+        insertSpeed = Math.max(insertSpeed, 15000 / fastest);
+      }
+      burstStart = -1;
+    }
     // A long stream without a rest and without a repeating color unit has to
     // be memorised: one slip early on throws off everything after it.
     if (previous && gap <= 90 && !chord) {
@@ -261,6 +285,7 @@ function measureChartDifficulty(chart) {
   const scrollAt = p => scrollRates[Math.floor((scrollRates.length - 1) * p)] || 0;
   return { burst, sustained, fastRunRate, quickThree, quickFive, pace:charges.reduce((a, b) => a + b, 0) * 1000 / duration,
     color:color / targets.length, rhythm:rhythm / targets.length, peakColor, peakSwitching, peakRhythm, peakGridMix, peakBig, fastRunFloor, streamFloor,
+    insertFloor:insertedBurstMinimum(insertCount, insertSpeed),
     offbeatEntries:offbeatEntries / targets.length,
     chords:chordStrikes / strikes, chordReading:chordReading / targets.length,
     speedChanges:speedChanges / targets.length, lowScroll:scrollAt(.15), highScroll:scrollAt(.85), strikes,
@@ -395,7 +420,7 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   };
   const raw = W.offset + parts.quantity + parts.technique + parts.rhythm + parts.visibility + parts.simultaneous + parts.sealed;
   // A long fast run or memorised stream lifts the volume part to its minimum.
-  const floor = Math.max(f.fastRunFloor, f.streamFloor);
+  const floor = Math.max(f.fastRunFloor, f.streamFloor, f.insertFloor);
   parts.quantity += Math.max(0, floor - raw);
   const load = Math.max(raw, floor);
   // Above 11, a tenth needs more load near 11 but keeps rising for the

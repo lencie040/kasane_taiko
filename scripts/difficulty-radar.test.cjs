@@ -47,3 +47,13 @@ test('a long fast stream of irregular colors without a rest sets a minimum level
   assert(stream.level>=10.8);
   assert(stream.level>learned.level);
 });
+
+test('a 16th triplet dropped into a fast 8th stream sets a minimum level',()=>{
+  // 316 BPM: 8ths are 95 ms apart and 16ths 47 ms apart.
+  const gaps=[];
+  for(let bar=0;bar<8;bar++)gaps.push(...(bar%2?[95,95,95,95,95,95,95,95]:[95,95,95,47,47,95,95,95]));
+  const targets=[];let t=0;
+  gaps.forEach((gap,i)=>{targets.push({type:'single',t,color:'dk'[(i>>1)%2],speed:.001});t+=gap;});
+  const rating=estimateKasaneDifficulty({targets},'oni');
+  assert(rating.level>=10.4);
+});
