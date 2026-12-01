@@ -1841,11 +1841,30 @@ function monthlyDans(charts,period){
     if(best){owners=best.trial;ranks.unshift({rank,name,slots:best.slots});}
   }
   const bySlot=new Map([...owners].map(([chart,slot])=>[slot,chart]));
-  return ranks.map(({rank,name,slots})=>{
-    const songs=slots.map(slot=>bySlot.get(slot));
-    return finishDan({id:period+'-v2-'+rank+'-'+songs.map(c=>c.uid).join('|'),
-      src:'monthly',period,name,rank,songs,refs:[],conds:monthlyConditions(rank,songs)});
-  });
+  return ranks.map(({rank,slots})=>monthlyDan(period,rank,slots.map(slot=>bySlot.get(slot))));
+}
+function monthlyDan(period,rank,songs){
+  return finishDan({id:period+'-v2-'+rank+'-'+songs.map(c=>c.uid).join('|'),
+    src:'monthly',period,name:MONTHLY_LEVELS[rank][0],rank,songs,refs:[],conds:monthlyConditions(rank,songs)});
+}
+// その月に一度決まった課題曲はブラウザに保存し、新曲が増えても入れ替えない。
+// 課題曲が消えた段位だけ選び直し、まだ出ていない段位は空いている譜面でそろえば追加する。
+function fixedMonthlyDans(period,fresh){
+  const saved=store.get('kt.monthlyFixed',null);
+  const fixed=saved?.period===period&&saved.ranks&&typeof saved.ranks==='object'?saved.ranks:{};
+  const byUid=new Map(Lib.charts.filter(c=>!c.set.demo&&!Lib.excludedSets.has(c.set)).map(c=>[c.uid,c]));
+  const dans=[],used=new Set(),ranks={};
+  for(const [rank,uids] of Object.entries(fixed)){
+    const songs=Array.isArray(uids)?uids.map(uid=>byUid.get(uid)):[];
+    if(songs.length!==3||!songs.every(Boolean)||!MONTHLY_LEVELS[rank])continue;
+    dans.push(monthlyDan(period,+rank,songs));ranks[rank]=uids;songs.forEach(c=>used.add(c));
+  }
+  for(const d of fresh){
+    if(Object.hasOwn(ranks,d.rank)||d.songs.some(c=>used.has(c)))continue;
+    dans.push(d);ranks[d.rank]=d.songs.map(c=>c.uid);d.songs.forEach(c=>used.add(c));
+  }
+  store.set('kt.monthlyFixed',{period,ranks});
+  return dans.sort((a,b)=>a.rank-b.rank);
 }
 function autoDan(c,eligibleCharts){
   const L=c.level||5,[r1,r2]=AUTO_LV[clamp(L,1,10)];
@@ -1879,7 +1898,10 @@ function buildDans(){
 }
 function refreshMonthlyDans(){
   Lib.monthlyPeriod=monthlyPeriod();Lib.monthlyDirty=false;
-  Lib.dans=Lib.dans.filter(d=>d.src!=='monthly').concat(monthlyDans(Lib.charts,Lib.monthlyPeriod));
+  const fresh=monthlyDans(Lib.charts,Lib.monthlyPeriod);
+  // 読み込み途中の一時的な選曲は保存しない。
+  const dans=libraryBooting?fresh:fixedMonthlyDans(Lib.monthlyPeriod,fresh);
+  Lib.dans=Lib.dans.filter(d=>d.src!=='monthly').concat(dans);
 }
 function danForChart(c){return Lib.dans.find(d=>d.src!=='monthly'&&d.songs[2]===c);}
 
@@ -6011,7 +6033,7 @@ const chartEditor=createKasaneEditor({
   if(hasStorage){const saved=await IDB.all();let n=0;
     for(const{name,data}of saved){if(!/\.ktz$/i.test(name))continue;try{const s=await loadKtz(name,data);s.storeName=name;n++;}catch(e){Lib.loadWarn.push(`${name}: ${e.message}`);}}
     if(n){resolveAll();const first=Lib.sets.find(s=>showSet(s)&&!s.demo);if(first)UI.selSet=first.key;UI.selChart=null;}}
-  try{await loadRepositorySongs();}finally{libraryBooting=false;finishLibraryWait();}
+  try{await loadRepositorySongs();}finally{libraryBooting=false;refreshMonthlyDans();finishLibraryWait();}
   const folders=effectiveFolders();
   if(folders.folders.length){UI.selSet=null;UI.selChart=null;UI.folderCursor=0;}
   else{const first=visibleSets()[0];if(first)selectSet(first.key,false);}
