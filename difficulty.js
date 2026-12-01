@@ -17,11 +17,11 @@ function rhythmSubdivision(gap, beat) {
 // Players practise short repeating units (3-3 runs like dddkkk, ddk ddk,
 // long-short swing) until they read them as one shape. A unit counts as
 // learned once it has repeated; a 16th or 24th that breaks it does not.
-function repeatsWithPeriod(values, end, start, minPeriod, maxPeriod, same) {
+function repeatsWithPeriod(values, end, start, minPeriod, maxPeriod, same, minSpan) {
   for (let period = minPeriod; period <= maxPeriod; period++) {
-    // Require a full repeat of at least six notes so chance matches between
-    // two colors are rare (about 1 in 64 per period).
-    const span = Math.max(6, period);
+    // Require a full repeat. Colors need six notes so chance matches between
+    // two colors stay rare; intervals vary more, so four are enough.
+    const span = Math.max(minSpan, period);
     if (end - period - span + 1 < start) continue;
     let repeated = true;
     for (let j = 0; j < span && repeated; j++) repeated = same(values[end - j], values[end - j - period]);
@@ -135,7 +135,7 @@ function measureChartDifficulty(chart) {
       const transitionSpeed = .14 + .86 * Math.max(0, Math.min(1, (195 - gap) / 130));
       colorCost = (.28 + (run > 1 ? .35 : 0) + (lastRun && lastRun !== run ? .3 : 0)
         + (changedLength ? .45 : 0)) * transitionSpeed;
-      if (repeatsWithPeriod(masks, i, phraseStart, 2, 6, (a, b) => a === b)) colorCost *= FAMILIAR.color;
+      if (repeatsWithPeriod(masks, i, phraseStart, 2, 6, (a, b) => a === b, 6)) colorCost *= FAMILIAR.color;
       lastColorRuns[previousMask] = run;
       lastRun = run;
       run = 1;
@@ -144,7 +144,7 @@ function measureChartDifficulty(chart) {
     const segment = timing[timingIndex];
     const beat = segment?.bl ?? 0;
     const subdivision = beat === previousBeat ? rhythmSubdivision(gap, beat) : null;
-    const familiarRhythm = repeatsWithPeriod(gaps, i, phraseStart + 1, 2, 6, similarIntervals);
+    const familiarRhythm = repeatsWithPeriod(gaps, i, phraseStart + 1, 2, 6, similarIntervals, 4);
     const rhythmCost = rhythmChange(gap, priorGap, earlierGap, subdivision, previousSubdivision, familiarRhythm);
     const halfBeats = beat > 0 ? (current.t - segment.rt) * 2 / beat : 0;
     const offbeat = Math.abs(halfBeats - Math.round(halfBeats)) >= .42;
@@ -393,9 +393,9 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
 
 const FAMILIAR = { color:.35, rhythm:.3 };
 const GRID_SWITCH = 1;
-const STAR_WEIGHTS = { offset:-1.2, burst:1.07, short:.82, steady:.72, hand:.95,
-  color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.28, top:.32 };
-const RADAR_SCALE = { volumeFloor:4.07, volume:9.85, technique:1.37, rhythm:.58 };
+const STAR_WEIGHTS = { offset:-1.3, burst:1.07, short:.82, steady:.72, hand:.95,
+  color:.2, switching:1, big:1.6, rhythm:.65, offbeat:.5, upper:.28, top:.25 };
+const RADAR_SCALE = { volumeFloor:4.07, volume:9.85, technique:1.37, rhythm:1.23 };
 const chartDifficultyMeasurements = new WeakMap();
 
 function chartRadarScores(rating) {
