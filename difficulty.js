@@ -275,7 +275,7 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
   // An isolated triplet carries less weight than one inside a fast passage.
   const support = Math.max(.12 * nearbySpeed, 1.25 * (nearbySpeed - usualSpeed), .9 * (nearbySpeed - 10));
   const shortSpeed = Math.min(.62 * f.quickThree + .38 * nearbySpeed, nearbySpeed + support);
-  const shortBurst = Math.min(2.2, 2.8 * Math.log(Math.max(1, shortSpeed / usualSpeed)));
+  const shortBurst = Math.min(3, 2.8 * Math.log(Math.max(1, shortSpeed / usualSpeed)));
   const effectiveBurst = f.burst - .45 * Math.max(0, f.burst - 12);
   const effectiveSustained = f.sustained - .50 * Math.max(0, f.sustained - 7);
   const runLoad = -.32 * Math.expm1(-Math.max(0, f.fastRunRate - 8) / 2);
@@ -326,11 +326,10 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
     simultaneous:gimmickWeight * simultaneous, sealed:gimmickWeight * sealed,
   };
   const load = W.offset + parts.quantity + parts.technique + parts.rhythm + parts.visibility + parts.simultaneous + parts.sealed;
-  // Require a larger difference in load for each tenth above 11.
+  // Above 11, a tenth needs more load near 11 but keeps rising for the
+  // hardest charts instead of levelling off.
   const upperLoad = Math.max(0, load - 11);
-  const highLoad = Math.max(0, upperLoad - .7);
-  const upperStars = Math.min(.7, upperLoad) - 1.2 * Math.expm1(-highLoad / 1.2);
-  const stars = Math.min(11, load) + W.upper * upperStars;
+  const stars = Math.min(11, load) + W.upper * Math.min(1.4, upperLoad) + W.top * Math.max(0, upperLoad - 1.4);
   // The kasane scale (I-X) keeps its own calibration on the original load.
   const kasaneLoad = baseline + repeatedHandLoad + (gimmickWeight - 1) * (simultaneous + sealed);
   const level = course === 'kasane'
@@ -345,7 +344,7 @@ function estimateKasaneDifficulty(chart, course, sealAt) {
 }
 
 const STAR_WEIGHTS = { offset:-1.2, burst:1.07, short:.82, steady:.72, hand:.95,
-  color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.32 };
+  color:.2, switching:1, big:1.6, rhythm:.15, offbeat:.5, upper:.28, top:.55 };
 const RADAR_SCALE = { volumeFloor:4.07, volume:9.85, technique:1.37, rhythm:.58 };
 const chartDifficultyMeasurements = new WeakMap();
 
