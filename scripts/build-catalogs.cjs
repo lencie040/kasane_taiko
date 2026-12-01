@@ -4,6 +4,7 @@ const {join} = require('node:path');
 const {COURSE_ALIAS, norm, parseOsu, guessCourse} = require('../beatmap');
 const {estimateKasaneDifficulty,chartRadarScores,validManualLevel} = require('../difficulty');
 const SealedRoute = require('../sealed-route');
+const DanDojo = require('../dan-dojo.js');
 
 const archivePath = path => String(path ?? '').normalize('NFC').replace(/\\/g,'/').replace(/^\.\//,'').toLowerCase();
 const audioPattern = /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/;
@@ -88,6 +89,7 @@ for (const {song} of packs){
   }
 }
 const excludedIds=RestrictedSongs.folderIds([...folderMap.values()]);
+const danCharts=[];
 for (const pack of packs){
   const {song,cover}=pack;
   const ids=[...new Set([song.folders,folders.assignments?.[song.key]].flat().filter(id=>typeof id==='string'))];
@@ -95,6 +97,10 @@ for (const pack of packs){
   if(excluded)excludedPaths.push(pack.path);
   const charts=readCharts(pack);
   if(!charts.length)continue;
+  if(!excluded){
+    const set={key:song.key,title:song.title,artist:song.artist||'',path:pack.path};
+    for(const chart of charts){chart.set=set;danCharts.push(chart);}
+  }
   for(const chart of charts){
     if(!excluded&&chart.course!=='sealed'&&chart.course!=='kasane'&&chart.targets.length)matches.push(matchChart(chart,pack));
   }
@@ -127,3 +133,41 @@ const resources={
 for(const [name,data] of Object.entries(resources)){
   writeFileSync(join(apiDir,name+'.json'),JSON.stringify(data));
 }
+
+// 段位道場（db/api/v1/dans.json）。ゲームと同じ dan-dojo.js で選曲する。月替わり段位は、公開中の
+// dans.json が同じ月なら課題曲を引き継ぎ、新曲が増えても月の途中で入れ替えない。
+async function previousDans(){
+  const url=process.env.DANS_PREVIOUS_URL||(process.env.GITHUB_REPOSITORY?
+    (([owner,repo])=>`https://${owner.toLowerCase()}.github.io/${repo}/db/api/v1/dans.json`)(process.env.GITHUB_REPOSITORY.split('/')):null);
+  if(!url)return null;
+  try{
+    const response=await fetch(url,{signal:AbortSignal.timeout(15000),cache:'no-store'});
+    if(!response.ok)return null;
+    const data=await response.json();
+    return data?.format===1&&data.monthly?data:null;
+  }catch{return null;}
+}
+const danSong=chart=>({uid:chart.uid,title:chart.set.title,artist:chart.set.artist,version:chart.meta.version,course:chart.course,
+  level:chart.level,notes:chart.stats.notes,path:chart.set.path});
+async function writeDans(){
+  const period=DanDojo.monthlyPeriod();
+  const sealed=chart=>chart.seals.some(sides=>sides.some(Boolean));
+  const fresh=DanDojo.selectMonthly(danCharts,period,{sealed});
+  const previous=await previousDans();
+  const byUid=new Map(danCharts.map(chart=>[chart.uid,chart]));
+  const {picks,ranks}=DanDojo.keepMonthly(period,fresh,previous?.monthly?{period:previous.monthly.period,ranks:previous.monthly.fixed}:null,byUid);
+  const monthly=picks.map(({rank,songs})=>{
+    const dan=DanDojo.monthlyDanData(period,rank,songs);
+    return {rank,name:dan.name,id:dan.id,rollBpm:DanDojo.MONTHLY_ROLL_BPM[rank],songs:songs.map(danSong),conditions:dan.conds};
+  });
+  const eligible=danCharts.filter(chart=>chart.course!=='sealed');
+  const kasane=eligible.filter(chart=>chart.course==='kasane').map(chart=>{
+    const pick=DanDojo.pickAutoDanSongs(chart,eligible);
+    return pick?{level:pick.level,id:chart.uid,songs:pick.songs.map(danSong),conditions:pick.conds,
+      substituted:pick.off.map(([,,slot])=>slot)}:{level:chart.level,id:chart.uid,songs:[null,null,danSong(chart)],conditions:[]};
+  }).sort((a,b)=>a.level-b.level);
+  const data={format:1,generatedAt:new Date().toISOString(),
+    monthly:{period,carriedOver:previous?.monthly?.period===period,fixed:ranks,dans:monthly},kasane};
+  writeFileSync(join(apiDir,'dans.json'),JSON.stringify(data));
+}
+writeDans().catch(error=>{console.error(error);process.exitCode=1;});

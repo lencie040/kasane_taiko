@@ -47,6 +47,13 @@ GitHub の Settings → Pages → Source は GitHub Actions に設定してく�
 
 公開サイトの `/kasane_taiko/db/` で、公開曲・内部定数・BPM・ノーツ数・譜面レーダーを検索できます。封印譜面の移行元と解禁条件、キャラクターの入手条件も掲載します。Pages のビルド時に公開 .ktz から集計します。
 
+段位道場のデータは `/kasane_taiko/db/api/v1/dans.json` で読めます。ゲームと同じ `dan-dojo.js` で選曲します。
+
+- `monthly.period`：対象の年月（日本時間）。`monthly.dans` は段位ごとに `rank`（0＝五級〜18＝達人）、`name`、`rollBpm`（合格に必要な連打の速さ。16分相当のBPM）、`songs`（1〜3曲目。`title`・`version`・`course`・`level`＝★・`notes`・`path`）、`conditions` を持ちます。
+- `conditions` の各項目は `key`（`gauge` 魂ゲージ、`good` 良、`ok` 可、`bad` 不可、`roll` 連打数、`hits` 叩いた数、`tokuryo` 特良）、`op`（`>=` 以上／`<=` 以下）、`red`（合格）、`gold`（金合格）です。`pct` が true なら割合（%）、false なら回数です。
+- `monthly.fixed` はその月に確定した課題曲（段位番号ごとの譜面ID）です。ビルドは公開中の `dans.json` が同じ月ならこれを引き継ぎ、ゲームも今月の課題曲をまだ保存していなければ、これを最初の課題曲として使います。
+- `kasane` は重譜面ごとの重段位です（`level` は重のレベル I〜X、`substituted` は★範囲外の譜面で代用した曲順）。
+
 ## ローカル起動
 
 Python 3.9 以降と Node.js 24 以降で `python3 scripts/build.py` を実行します。`node multiplayer/local.mjs` で http://localhost:8000 を開けます。ソロプレイだけなら `python3 -m http.server 8000 --directory .site` でも起動できます。

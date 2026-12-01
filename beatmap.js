@@ -58,4 +58,4 @@ function guessCourse(c){const v=norm(c.meta.version);
   if(/muzukashii|muzu|hard|むずかし|難し/.test(v))return'hard';if(/inner|ura|裏/.test(v))return'ura';if(/oni|おに|鬼/.test(v))return'oni';
   const nps=c.stats.notes/Math.max(1,(c.length-c.firstT)/1000);return nps<1.6?'easy':nps<2.6?'normal':nps<4?'hard':'oni';}
 
-if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse };
+if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse, segAt };
