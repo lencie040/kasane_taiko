@@ -1148,6 +1148,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 .story-intro::backdrop{background:rgba(10,6,16,.6)}
 .story-intro h2{margin:0 0 8px;font-size:20px}
 .res-note.story-unlock{color:#ffd27a;font-weight:800}
+.story-locked-note{flex-basis:100%;margin:4px 0;padding:8px 12px;border-radius:10px;background:rgba(45,25,54,.82);color:#fff3df;font-weight:700}
 .story-admin{display:grid;gap:14px}
 .story-admin section{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
 .story-admin h3{margin:0 0 8px;font-size:16px}
@@ -1861,13 +1862,17 @@ function tutorialLoop(){
   run.el.hidden=!caption;if(caption&&run.el.textContent!==caption.text)run.el.textContent=caption.text;
   requestAnimationFrame(tutorialLoop);
 }
-async function startTutorial(){
-  const chart=tutorialChart();if(!chart){toast('チュートリアル曲が見つかりません','err');return;}
+// チュートリアルが終わるまでは、チュートリアル曲をどこから遊んでも説明を出し、終われば完了にする。
+function prepareTutorial(chart){
+  if(!storyOn()||storyAdmin()||storyState.progress.tutorial||chart!==tutorialChart())return false;
   let caption=$('#tutorialCaption');
   if(!caption){caption=el('div',{class:'tutorial-caption',id:'tutorialCaption',role:'status','aria-live':'polite',hidden:true});$('#stage').append(caption);}
   tutorialRun={chart,captions:tutorialCaptions(chart),el:caption};
+  return true;
+}
+async function startTutorial(){
+  const chart=tutorialChart();if(!chart){toast('チュートリアル曲が見つかりません','err');return;}
   UI.gesture=true;await startNormal(chart);
-  requestAnimationFrame(tutorialLoop);
 }
 function maybeOfferTutorial(){
   if(!storyOn()||storyAdmin()||storyState.progress.tutorial||UI.tutorialOffered||libraryBooting||titleOpen()||!$('#stage').hidden)return;
@@ -2664,8 +2669,8 @@ function storyFolders(data){
   const folders=data.folders.map(f=>f.parent?f:{...f,parent:STORY_PLAY});
   folders.unshift({id:STORY_PLAY,name:'プレイ',parent:''},{id:STORY_ROOT,name:'ストーリー',parent:''});
   const assignments={...data.assignments};
+  if(config.tutorial)assignments[config.tutorial.song]=[...(assignments[config.tutorial.song]||[]),STORY_ROOT];
   config.chapters.forEach((chapter,i)=>{
-    if(!storyAdmin()&&!chapter.songs.some(key=>storyState.keys.has(key)))return;
     const id='story:chapter:'+i;folders.push({id,name:chapter.name,parent:STORY_ROOT});
     for(const key of chapter.songs)assignments[key]=[...(assignments[key]||[]),id];
   });
@@ -2730,7 +2735,14 @@ function folderToolbar(data){
   if(data.folders.length){
     bar.append(el('b',{class:'folder-path'},folderTrail(data,UI.folder)||'曲フォルダ'));
   }
-  if(!S.noiseEdit)return;
+  // まだ解禁されていない章を開いたときの案内。
+  const chapter=storyOn()&&typeof UI.folder==='string'&&UI.folder.startsWith('story:chapter:')?Number(UI.folder.slice(14)):null;
+  if(chapter!=null&&!playableSets().some(set=>songInFolder(set,data,UI.folder))){
+    bar.append(el('p',{class:'story-locked-note'},!storyState.progress.tutorial?'ストーリーの一番上のチュートリアル曲を遊ぶと、1章が始まります。':
+      chapter===0?'この章はまだ解禁されていません。':'この章はまだ解禁されていません。前の章の最後の曲（ボス）をクリアすると始まります。'));
+  }
+  // ストーリーの仮想フォルダは保存しないので、編集の操作は出さない。
+  if(!S.noiseEdit||isVirtualFolder(UI.folder))return;
   const cursorEntries=arcadeEntries(),cursor=cursorEntries[arcadeIndex(cursorEntries)]?.folder;
   if(cursor&&!cursor.back&&cursor.id!==UNASSIGNED&&data.folders.some(f=>f.id===cursor.id)){
     bar.append(el('button',{class:'btn small',onclick:()=>moveFolder(data,cursor.id,-1)},'▲ 順番を上げる'),
@@ -2801,7 +2813,7 @@ function browseFolders(data){
   if(!storyOn())return folders;
   // ストーリー中は、遊べる曲が入っているフォルダ（とその親）だけを出す。解禁するにつれて増えていく。
   const parentOf=new Map(data.folders.map(folder=>[folder.id,folder.parent]));
-  const filled=new Set([STORY_PLAY,STORY_ROOT]);
+  const filled=new Set([STORY_PLAY,STORY_ROOT,...data.folders.filter(folder=>folder.parent===STORY_ROOT).map(folder=>folder.id)]);
   for(const set of playableSets())for(const id of data.assignments[set.key]||[])
     for(let at=id;at&&!filled.has(at);at=parentOf.get(at))filled.add(at);
   return folders.filter(folder=>filled.has(folder.id));
@@ -4161,7 +4173,7 @@ function closeStage(){if(streak?.phase==='playing')streak=null;stopRecord();if(A
 function startLoop(){if(!rafId){lastStageFrame=null;stageDrawDeferred=false;stageLightUntil=0;rafId=requestAnimationFrame(frame);}}
 function stopSong(){if(G&&G.src){try{G.src.stop();}catch(e){}G.src=null;}}
 function fadeMusic(sec){if(!G||!G.gain||!AC)return;try{const g=G.gain.gain;g.cancelScheduledValues(AC.currentTime);g.setValueAtTime(g.value,AC.currentTime);g.linearRampToValueAtTime(0,AC.currentTime+sec);G.src.stop(AC.currentTime+sec+.05);}catch(e){}}
-async function startNormal(chart){if(waitForLibrary())return;ensureAudio();D=null;await runSong(chart);}
+async function startNormal(chart){if(waitForLibrary())return;ensureAudio();D=null;const tutorial=prepareTutorial(chart);await runSong(chart);if(tutorial)requestAnimationFrame(tutorialLoop);}
 // オート演奏ON時のみ：通常譜面と解禁済みの封印譜面を重ねて再生する。
 const AUTOALL_STAMP='autoall:';
 function autoAllCharts(set){
@@ -4498,7 +4510,7 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
   const excluded=isExcluded(chart.set);
   let storyNote=null;
   if(storyOn()&&!res.auto&&!res.prac&&!D&&!storyAdmin()){
-    if(tutorialRun&&res.chart===tutorialRun.chart){tutorialRun.el.hidden=true;tutorialRun=null;if(!storyState.progress.tutorial)storyNote=completeTutorial();}
+    if(!storyState.progress.tutorial&&chart===tutorialChart()){if(tutorialRun){tutorialRun.el.hidden=true;tutorialRun=null;}storyNote=completeTutorial();}
     else if(clear&&!excluded&&chart.set.repoPath)storyNote=storyCleared(chart.set.key);
   }
   let newBest=false;const prevBest=(Lib.best[chart.uid]||{}).score||0;
