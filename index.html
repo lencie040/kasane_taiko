@@ -1156,6 +1156,13 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 .story-admin li .boss{font-size:11px;font-weight:800;color:#ffd27a}
 .story-admin .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .story-admin .muted{color:var(--mute);font-size:12px;margin:4px 0}
+.story-picker{display:grid;gap:4px;max-width:560px;margin-top:6px}
+.story-picker input{width:100%}
+.story-admin ul.story-picks{list-style:none;padding:0;margin:0;display:grid;gap:3px;max-height:320px;overflow:auto}
+.story-pick{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;padding:7px 10px;
+  border:1px solid var(--line);border-radius:8px;background:var(--panel-2);color:inherit;font:inherit;cursor:pointer}
+.story-pick:hover,.story-pick:focus-visible{border-color:#ffd27a;outline:none}
+.story-pick small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 
 <header class="top">
@@ -1875,7 +1882,8 @@ function maybeOfferTutorial(){
   document.body.append(dialog);dialog.showModal();
 }
 /* ---------- ストーリー編集（管理者・編集モード） ---------- */
-let storyEdit=null;
+let storyEdit=null,storyPickerFocus=null;
+const storyPickerQueries=new Map();
 function renderStoryAdmin(){
   const box=$('#storyAdmin');if(!box||$('#tab-story').hidden)return;
   if(!storyEdit)storyEdit=structuredClone(storyState.config||Story.DEFAULT);
@@ -1883,9 +1891,26 @@ function renderStoryAdmin(){
   const sets=Lib.sets.filter(set=>set.repoPath&&!set.demo).sort((a,b)=>a.title.localeCompare(b.title,'ja'));
   const title=key=>sets.find(set=>set.key===key)?.title||songTitleOf(key);
   const redraw=()=>renderStoryAdmin();
-  const songPicker=(label,onpick)=>{
-    const select=el('select',{'aria-label':label},el('option',{value:''},'曲を選ぶ'),sets.map(set=>el('option',{value:set.key},set.title)));
-    return el('form',{class:'row',onsubmit:e=>{e.preventDefault();if(select.value){onpick(select.value);redraw();}}},select,el('button',{class:'btn small',type:'submit'},label));
+  // 曲名・アーティストで絞り込んで選ぶ。追加後も同じ検索欄にカーソルを戻し、続けて入れられるようにする。
+  const placeOf=key=>[edit.tutorial.song===key?'チュートリアル':'',edit.defaults.includes(key)?'デフォルト':'',
+    ...edit.chapters.filter(chapter=>chapter.songs.includes(key)).map(chapter=>chapter.name)].filter(Boolean).join('・');
+  const songPicker=(label,onpick,id)=>{
+    const input=el('input',{type:'search',placeholder:'曲名・アーティストで検索','aria-label':label+'（曲を検索）','data-picker':id,
+      value:storyPickerQueries.get(id)||''});
+    const results=el('ul',{class:'story-picks'});
+    const pick=key=>{onpick(key);storyPickerQueries.delete(id);storyPickerFocus=id;redraw();};
+    const show=()=>{
+      const query=norm(input.value);storyPickerQueries.set(id,input.value);
+      const found=query?sets.filter(set=>norm(set.title+' '+(set.artist||'')+' '+set.file).includes(query)).slice(0,12):[];
+      results.replaceChildren(...found.map(set=>{const place=placeOf(set.key);
+        return el('li',null,el('button',{type:'button',class:'story-pick',onclick:()=>pick(set.key)},
+          el('b',null,set.title),el('small',null,[set.artist,place?`（${place}）`:''].filter(Boolean).join(' ')))); }));
+      if(query&&!found.length)results.append(el('li',{class:'muted'},'見つかりません'));
+    };
+    input.addEventListener('input',show);
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('.story-pick')?.click();}});
+    show();
+    return el('div',{class:'story-picker'},el('span',{class:'muted'},label),input,results);
   };
   const songList=(list,{boss=false}={})=>el('ol',null,list.map((key,i)=>el('li',null,
     el('span',null,title(key)),boss&&i===list.length-1&&list.length>1?el('span',{class:'boss'},'ボス'):null,
@@ -1893,8 +1918,7 @@ function renderStoryAdmin(){
     el('button',{class:'btn small',type:'button','aria-label':'下へ',disabled:i===list.length-1,onclick:()=>{[list[i+1],list[i]]=[list[i],list[i+1]];redraw();}},'▼'),
     el('button',{class:'btn small ghost',type:'button','aria-label':'外す',onclick:()=>{list.splice(i,1);redraw();}},'✕'))));
   const tutorialSet=sets.find(set=>set.key===edit.tutorial.song);
-  const tutorialSong=el('select',{'aria-label':'チュートリアル曲',onchange:e=>{edit.tutorial={song:e.target.value,version:''};redraw();}},
-    el('option',{value:''},'曲を選ぶ'),sets.map(set=>el('option',{value:set.key,selected:set.key===edit.tutorial.song},set.title)));
+  const tutorialSong=songPicker('チュートリアル曲を変える',key=>{edit.tutorial={song:key,version:''};},'tutorial');
   const tutorialVersion=el('select',{'aria-label':'チュートリアルの難易度',onchange:e=>{edit.tutorial.version=e.target.value;}},
     el('option',{value:''},'かんたん（なければ最初の譜面）'),(tutorialSet?.charts||[]).filter(c=>c.course!=='sealed')
       .map(c=>el('option',{value:c.meta.version,selected:c.meta.version===edit.tutorial.version},`${c.meta.version}（${COURSES[c.course]?.jp||c.course}）`)));
@@ -1903,7 +1927,7 @@ function renderStoryAdmin(){
       el('button',{class:'btn small',type:'button',disabled:i===0,onclick:()=>{[edit.chapters[i-1],edit.chapters[i]]=[edit.chapters[i],edit.chapters[i-1]];redraw();}},'▲ 章を上へ'),
       el('button',{class:'btn small ghost',type:'button',onclick:()=>{if(confirm(`「${chapter.name}」を削除しますか？`)){edit.chapters.splice(i,1);redraw();}}},'章を削除')),
     el('p',{class:'muted'},'上から順に解禁されます。最後の曲（ボス）をクリアすると次の章の1曲目が解禁されます。'),
-    songList(chapter.songs,{boss:true}),songPicker('この章に追加',key=>chapter.songs.push(key))));
+    songList(chapter.songs,{boss:true}),songPicker(`${chapter.name}に追加`,key=>{if(!chapter.songs.includes(key))chapter.songs.push(key);},'chapter:'+i)));
   const download=()=>{
     const url=URL.createObjectURL(new Blob([JSON.stringify(Story.parse(edit),null,2)],{type:'application/json'}));
     const link=el('a',{href:url,download:'story.json'});link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1923,12 +1947,14 @@ function renderStoryAdmin(){
         el('button',{class:'btn ghost',type:'button',onclick:()=>{storyEdit=null;redraw();}},'編集を取り消す'),
         el('button',{class:'btn ghost',type:'button',onclick:()=>{if(confirm('このブラウザのストーリー進行をリセットしますか？（成績は消えません）')){try{localStorage.removeItem('kt.story');}catch(e){}refreshStoryState();UI.tutorialOffered=false;buildDans();refreshAll();toast('進行をリセットしました');}}},'進行をリセット')),
       el('p',{class:'muted'},'書き出した story.json を content/ に置いてコミットすると、全員に反映されます。管理者として表示している間は、未解禁の曲も遊べますが成績は記録されません。')),
-    el('section',null,el('h3',null,'チュートリアル'),el('div',{class:'row'},tutorialSong,tutorialVersion),
+    el('section',null,el('h3',null,'チュートリアル'),el('p',null,'現在：',el('b',null,edit.tutorial.song?title(edit.tutorial.song):'未設定')),
+      el('div',{class:'row'},tutorialVersion),tutorialSong,
       el('p',{class:'muted'},'初めて開いた人に最初に遊んでもらう曲です。ドン・カッ・連打の説明が自動で入ります。')),
     el('section',null,el('h3',null,'デフォルト曲'),el('p',{class:'muted'},'チュートリアルが終わると最初から遊べる曲です。'),
-      songList(edit.defaults),songPicker('デフォルト曲に追加',key=>{if(!edit.defaults.includes(key))edit.defaults.push(key);})),
+      songList(edit.defaults),songPicker('デフォルト曲に追加',key=>{if(!edit.defaults.includes(key))edit.defaults.push(key);},'defaults')),
     ...chapters,
     el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:()=>{edit.chapters.push({name:`${edit.chapters.length+1}章`,songs:[]});redraw();}},'章を追加')));
+  if(storyPickerFocus){box.querySelector(`[data-picker="${storyPickerFocus}"]`)?.focus({preventScroll:true});storyPickerFocus=null;}
 }
 function danForChart(c){return Lib.dans.find(d=>d.src!=='monthly'&&d.songs[2]===c);}
 
