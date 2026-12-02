@@ -1140,6 +1140,22 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
   box-shadow:inset 0 0 0 1px #ffa8a0ad,0 0 10px #e0283ab3;
 }
 .crs.sealed.is-on::after{background:#7a1220;border-color:#ff9a92}
+/* ストーリー */
+.tutorial-caption{position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:60;max-width:min(92vw,640px);
+  padding:12px 18px;border-radius:14px;border:2px solid #ffd27a;background:rgba(28,18,40,.92);color:#fff3df;
+  font-weight:800;font-size:clamp(15px,2.6vw,20px);line-height:1.5;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none}
+.story-intro{max-width:min(92vw,460px);border:2px solid var(--line-2);border-radius:16px;background:var(--panel);color:var(--washi);padding:20px}
+.story-intro::backdrop{background:rgba(10,6,16,.6)}
+.story-intro h2{margin:0 0 8px;font-size:20px}
+.res-note.story-unlock{color:#ffd27a;font-weight:800}
+.story-admin{display:grid;gap:14px}
+.story-admin section{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
+.story-admin h3{margin:0 0 8px;font-size:16px}
+.story-admin ol,.story-admin ul{margin:6px 0;padding-left:1.6em;display:grid;gap:4px}
+.story-admin li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.story-admin li .boss{font-size:11px;font-weight:800;color:#ffd27a}
+.story-admin .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.story-admin .muted{color:var(--mute);font-size:12px;margin:4px 0}
 </style>
 
 <header class="top">
@@ -1155,6 +1171,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
       <button class="tab" data-tab="load" id="tabbtn-load">読み込み</button>
       <button class="tab" data-tab="settings" id="tabbtn-settings">設定</button>
       <button class="tab" data-tab="editor" id="tabbtn-editor" hidden>エディットモード</button>
+      <button class="tab" data-tab="story" id="tabbtn-story" hidden>ストーリー編集</button>
     </nav>
     <button class="btn ghost" id="guideBtn">遊び方</button>
     <a class="btn ghost" href="db/" title="ネタバレを含む公開データベース">譜面DB</a>
@@ -1315,6 +1332,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
   </section>
 
   <section class="pane" id="tab-editor" hidden></section>
+  <section class="pane" id="tab-story" hidden><div class="story-admin" id="storyAdmin"></div></section>
   <section class="pane" id="tab-settings" hidden>
     <div>
       <div class="eyebrow">SETTINGS</div>
@@ -1406,8 +1424,9 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="content/fonts/murecho-glyphs.js"></script>
 <script src="beatmap.js?v=sealed"></script>
 <script src="dan-dojo.js?v=1"></script>
+<script src="story.js?v=1"></script>
 <script src="difficulty.js?v=inserted-16ths"></script>
-<script src="restricted-songs.js?v=1"></script>
+<script src="restricted-songs.js?v=admin"></script>
 <script src="multiplayer-rules.js?v=solo-touch-oldest-color"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="multiplayer-peer.js?v=opponent-lane"></script>
@@ -1616,7 +1635,7 @@ async function loadKtz(name,buf,repoPath=null,detached=false){
     aliases:Array.isArray(song.aliases)?song.aliases.filter(x=>typeof x==='string'):[],
     folderIds:Array.isArray(song.folders)?song.folders.filter(id=>typeof id==='string'):null,
     folderCatalog:Array.isArray(song.folderCatalog)?parseFolders({version:1,folders:song.folderCatalog}).folders:[],
-    storeName:repoPath?null:name,repoPath,files,charts:[],demo:null};
+    storeName:repoPath?null:name,repoPath,detached,files,charts:[],demo:null};
   const seen=new Set();
   for(const extra of data.charts){let c;
     const p=extra?.path,k=nk(p);
@@ -1718,7 +1737,8 @@ function buildDans(){
   const sharedIds=RestrictedSongs.folderIds(sharedFolders);
   Lib.excludedSets=new Set(Lib.sets.filter(set=>excludedSet(set,data,ids)||
     [...(set.folderIds||[]),...(repoFolders.assignments[set.key]||[])].some(id=>sharedIds.has(id))));
-  const eligibleCharts=playableSets().filter(set=>!Lib.excludedSets.has(set)).flatMap(set=>set.charts.filter(c=>c.course!=='sealed'));
+  const pool=Lib.sets.filter(set=>!set.demo),eligibleCharts=(pool.length?pool:Lib.sets)
+    .filter(set=>!Lib.excludedSets.has(set)).flatMap(set=>set.charts.filter(c=>c.course!=='sealed'));
   const{dans:rows,warns}=Lib.danData?parseDanData(Lib.danData):parseDanCsv(Lib.danCsv);Lib.csvWarn=warns;const out=[];
   for(const r of rows){const songs=r.refs.map(x=>findChart(x.file,x.version));
     if(songs.some(chart=>chart&&(chart.course==='sealed'||Lib.excludedSets.has(chart.set))))continue;
@@ -1743,10 +1763,172 @@ async function adoptPublishedMonthlyDans(){
 }
 function refreshMonthlyDans(){
   Lib.monthlyPeriod=monthlyPeriod();Lib.monthlyDirty=false;
+  // ストーリー中は段位道場を開いて課題曲を読み込むまで、保存した課題曲を変えない。
+  if(storyOn()&&!storyAdmin()&&!Lib.danSongsReady){Lib.dans=Lib.dans.filter(d=>d.src!=='monthly');return;}
   const fresh=monthlyDans(Lib.charts,Lib.monthlyPeriod);
   // 読み込み途中の一時的な選曲は保存しない。
   const dans=libraryBooting?fresh:fixedMonthlyDans(Lib.monthlyPeriod,fresh);
   Lib.dans=Lib.dans.filter(d=>d.src!=='monthly').concat(dans);
+}
+/* ---------- ストーリー：進行・チュートリアル・必要な曲の読み込み ---------- */
+function saveStoryProgress(progress){
+  store.set('kt.story',progress);refreshStoryState();buildDans();
+}
+function songTitleOf(key){return Lib.sets.find(set=>set.key===key)?.title||Lib.publicTitles?.get(key)||'新しい曲';}
+// 新しく解禁した曲を取得して、リザルトに出す一文を返す。
+function afterStoryUnlock(newly){
+  if(!newly.length)return null;
+  const text='解禁：'+newly.map(key=>`「${songTitleOf(key)}」`).join('');
+  toast(text);loadRepositorySongs().then(()=>refreshAll());
+  return text;
+}
+function storyCleared(key){
+  const {progress,newly}=Story.afterClear(storyState.config,storyState.progress,key);
+  if(progress===storyState.progress)return null;
+  saveStoryProgress(progress);return afterStoryUnlock(newly);
+}
+function completeTutorial(){
+  const {progress,newly}=Story.finishTutorial(storyState.config,storyState.progress);
+  saveStoryProgress(progress);
+  return 'チュートリアル完了！'+(afterStoryUnlock(newly)?' '+newly.map(key=>`「${songTitleOf(key)}」`).join('')+'が遊べるようになりました':'');
+}
+// 未解禁の曲の成績をポテンシャルに数えるための★と、解禁表示用の曲名（公開データ）。
+async function loadPublicSongInfo(){
+  if(!storyOn()||Lib.publicLevels)return;
+  try{
+    const response=await fetch('db/api/v1/songs.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)return;
+    const data=await response.json(),levels=new Map(),titles=new Map();
+    for(const song of data.songs||[]){titles.set(song.key,song.title);for(const c of song.charts||[])if(c.uid&&c.level)levels.set(c.uid,c.level);}
+    Lib.publicLevels=levels;Lib.publicTitles=titles;renderPotential();
+  }catch(e){}
+}
+// 段位道場（課題曲）と鬼レンチャン（全曲）の曲は、未解禁でもその機能の中でだけ使えるよう取得する。
+async function ensureStorySongs(kind){
+  if(!storyOn()||storyAdmin())return true;
+  try{
+    let paths=[];
+    if(kind==='all')paths=(await repositoryIndex()).manifest.songs;
+    else{
+      const response=await fetch('db/api/v1/dans.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const data=await response.json();
+      for(const dan of [...(data.monthly?.dans||[]),...(data.kasane||[])])for(const song of dan.songs||[])if(song?.path)paths.push(song.path);
+    }
+    for(const path of paths)storyExtraPaths.add(path);
+    while(repositoryLoading)await wait(200);
+    await loadRepositorySongs();
+    Lib.danSongsReady=true;if(kind==='all')Lib.allSongsReady=true;
+    Lib.monthlyDirty=true;buildDans();
+    return true;
+  }catch(error){toast('曲を読み込めませんでした：'+error.message,'err');return false;}
+}
+function loadDanSongs(){
+  if(!storyOn()||storyAdmin()||Lib.danSongsReady||Lib.danSongsLoading)return;
+  Lib.danSongsLoading=true;
+  ensureStorySongs('dan').finally(()=>{Lib.danSongsLoading=false;renderDans();renderTitleStat();});
+}
+let tutorialRun=null;
+function tutorialChart(){
+  const tutorial=storyState.config?.tutorial;if(!tutorial)return null;
+  const set=Lib.sets.find(item=>item.key===tutorial.song);if(!set)return null;
+  return set.charts.find(c=>c.meta.version===tutorial.version)||set.charts.find(c=>c.course==='easy')||set.charts.find(c=>c.course!=='sealed')||null;
+}
+// 最初に出てくるドン・カッ・連打・風船の少し前から、叩き方の説明を出す。
+function tutorialCaptions(chart){
+  const keys=(a,b)=>UI.touch?'':`（${keyLabel(S.keys[a])}・${keyLabel(S.keys[b])} キー）`;
+  const first=test=>chart.targets.find(test)?.t;
+  const notes=[[first(t=>t.type==='single'&&t.color==='d'),`赤い音符は「ドン」。太鼓の面を叩きます${keys(1,2)}`],
+    [first(t=>t.type==='single'&&t.color==='k'),`青い音符は「カッ」。太鼓のふちを叩きます${keys(0,3)}`],
+    [chart.rolls.find(r=>r.type==='roll')?.t,'黄色い帯は「連打」。帯が終わるまで何度も叩きます'],
+    [chart.rolls.find(r=>r.type==='balloon')?.t,'風船は、割れるまで「ドン」を連打します']]
+    .filter(([t])=>Number.isFinite(t)).sort((a,b)=>a[0]-b[0]);
+  const start=notes[0]?.[0]??0;
+  return [{from:-Infinity,to:start-2600,text:'流れてくる音符が左の円に重なったときに叩きます'},
+    ...notes.map(([t,text])=>({from:t-2600,to:t+1400,text}))];
+}
+function tutorialLoop(){
+  const run=tutorialRun;if(!run)return;
+  if(!G||G.chart!==run.chart||$('#stage').hidden){run.el.hidden=true;return;}
+  const now=songTime(performance.now()),caption=[...run.captions].reverse().find(c=>now>=c.from&&now<=c.to);
+  run.el.hidden=!caption;if(caption&&run.el.textContent!==caption.text)run.el.textContent=caption.text;
+  requestAnimationFrame(tutorialLoop);
+}
+async function startTutorial(){
+  const chart=tutorialChart();if(!chart){toast('チュートリアル曲が見つかりません','err');return;}
+  let caption=$('#tutorialCaption');
+  if(!caption){caption=el('div',{class:'tutorial-caption',id:'tutorialCaption',role:'status','aria-live':'polite',hidden:true});$('#stage').append(caption);}
+  tutorialRun={chart,captions:tutorialCaptions(chart),el:caption};
+  UI.gesture=true;await startNormal(chart);
+  requestAnimationFrame(tutorialLoop);
+}
+function maybeOfferTutorial(){
+  if(!storyOn()||storyAdmin()||storyState.progress.tutorial||UI.tutorialOffered||libraryBooting||titleOpen()||!$('#stage').hidden)return;
+  const chart=tutorialChart();if(!chart)return;
+  UI.tutorialOffered=true;
+  const close=()=>{dialog.close();dialog.remove();};
+  const dialog=el('dialog',{class:'story-intro'},el('h2',null,'ようこそ、重ね太鼓へ！'),
+    el('p',null,`まずはチュートリアル「${chart.set.title}」で、ドン・カッ・連打の叩き方を覚えましょう。曲をクリアするたびに、遊べる曲が増えていきます。`),
+    el('div',{class:'ov-btns'},
+      el('button',{class:'btn primary',onclick:()=>{close();startTutorial();}},'チュートリアルを始める'),
+      el('button',{class:'btn',onclick:()=>{close();const note=completeTutorial();if(note)toast(note);refreshAll();}},'スキップ')));
+  document.body.append(dialog);dialog.showModal();
+}
+/* ---------- ストーリー編集（管理者・編集モード） ---------- */
+let storyEdit=null;
+function renderStoryAdmin(){
+  const box=$('#storyAdmin');if(!box||$('#tab-story').hidden)return;
+  if(!storyEdit)storyEdit=structuredClone(storyState.config||Story.DEFAULT);
+  const edit=storyEdit;edit.tutorial??={song:'',version:''};
+  const sets=Lib.sets.filter(set=>set.repoPath&&!set.demo).sort((a,b)=>a.title.localeCompare(b.title,'ja'));
+  const title=key=>sets.find(set=>set.key===key)?.title||songTitleOf(key);
+  const redraw=()=>renderStoryAdmin();
+  const songPicker=(label,onpick)=>{
+    const select=el('select',{'aria-label':label},el('option',{value:''},'曲を選ぶ'),sets.map(set=>el('option',{value:set.key},set.title)));
+    return el('form',{class:'row',onsubmit:e=>{e.preventDefault();if(select.value){onpick(select.value);redraw();}}},select,el('button',{class:'btn small',type:'submit'},label));
+  };
+  const songList=(list,{boss=false}={})=>el('ol',null,list.map((key,i)=>el('li',null,
+    el('span',null,title(key)),boss&&i===list.length-1&&list.length>1?el('span',{class:'boss'},'ボス'):null,
+    el('button',{class:'btn small',type:'button','aria-label':'上へ',disabled:i===0,onclick:()=>{[list[i-1],list[i]]=[list[i],list[i-1]];redraw();}},'▲'),
+    el('button',{class:'btn small',type:'button','aria-label':'下へ',disabled:i===list.length-1,onclick:()=>{[list[i+1],list[i]]=[list[i],list[i+1]];redraw();}},'▼'),
+    el('button',{class:'btn small ghost',type:'button','aria-label':'外す',onclick:()=>{list.splice(i,1);redraw();}},'✕'))));
+  const tutorialSet=sets.find(set=>set.key===edit.tutorial.song);
+  const tutorialSong=el('select',{'aria-label':'チュートリアル曲',onchange:e=>{edit.tutorial={song:e.target.value,version:''};redraw();}},
+    el('option',{value:''},'曲を選ぶ'),sets.map(set=>el('option',{value:set.key,selected:set.key===edit.tutorial.song},set.title)));
+  const tutorialVersion=el('select',{'aria-label':'チュートリアルの難易度',onchange:e=>{edit.tutorial.version=e.target.value;}},
+    el('option',{value:''},'かんたん（なければ最初の譜面）'),(tutorialSet?.charts||[]).filter(c=>c.course!=='sealed')
+      .map(c=>el('option',{value:c.meta.version,selected:c.meta.version===edit.tutorial.version},`${c.meta.version}（${COURSES[c.course]?.jp||c.course}）`)));
+  const chapters=edit.chapters.map((chapter,i)=>el('section',null,
+    el('div',{class:'row'},el('input',{type:'text',value:chapter.name,maxlength:30,'aria-label':'章の名前',onchange:e=>{chapter.name=e.target.value.trim()||`${i+1}章`;}}),
+      el('button',{class:'btn small',type:'button',disabled:i===0,onclick:()=>{[edit.chapters[i-1],edit.chapters[i]]=[edit.chapters[i],edit.chapters[i-1]];redraw();}},'▲ 章を上へ'),
+      el('button',{class:'btn small ghost',type:'button',onclick:()=>{if(confirm(`「${chapter.name}」を削除しますか？`)){edit.chapters.splice(i,1);redraw();}}},'章を削除')),
+    el('p',{class:'muted'},'上から順に解禁されます。最後の曲（ボス）をクリアすると次の章の1曲目が解禁されます。'),
+    songList(chapter.songs,{boss:true}),songPicker('この章に追加',key=>chapter.songs.push(key))));
+  const download=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(Story.parse(edit),null,2)],{type:'application/json'}));
+    const link=el('a',{href:url,download:'story.json'});link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  const tryHere=()=>{store.set('kt.storyDraft',Story.parse(edit));refreshStoryState();buildDans();refreshAll();loadRepositorySongs();toast('このブラウザでストーリー設定を試しています');};
+  const stopTrying=()=>{try{localStorage.removeItem('kt.storyDraft');}catch(e){}refreshStoryState();storyEdit=null;buildDans();refreshAll();toast('共有のストーリー設定に戻しました');};
+  const progress=storyState.progress;
+  box.replaceChildren(
+    el('section',null,el('h3',null,'状態'),
+      el('p',null,`共有設定（content/story.json）：${repoStory?'あり（ストーリー有効）':'なし（ストーリーは無効で全曲が遊べます）'}`),
+      el('p',null,`このブラウザの試用設定：${storyState.draft?'使用中':'なし'}`),
+      el('p',{class:'muted'},`このブラウザの進行：チュートリアル${progress.tutorial?'完了':'未完了'}・解禁 ${storyState.keys.size}曲・クリア ${progress.cleared.length}曲`),
+      el('div',{class:'row'},
+        el('button',{class:'btn primary',type:'button',onclick:download},'story.json を書き出す'),
+        el('button',{class:'btn',type:'button',onclick:tryHere},'このブラウザで試す'),
+        storyState.draft?el('button',{class:'btn ghost',type:'button',onclick:stopTrying},'試用をやめる'):null,
+        el('button',{class:'btn ghost',type:'button',onclick:()=>{storyEdit=null;redraw();}},'編集を取り消す'),
+        el('button',{class:'btn ghost',type:'button',onclick:()=>{if(confirm('このブラウザのストーリー進行をリセットしますか？（成績は消えません）')){try{localStorage.removeItem('kt.story');}catch(e){}refreshStoryState();UI.tutorialOffered=false;buildDans();refreshAll();toast('進行をリセットしました');}}},'進行をリセット')),
+      el('p',{class:'muted'},'書き出した story.json を content/ に置いてコミットすると、全員に反映されます。管理者として表示している間は、未解禁の曲も遊べますが成績は記録されません。')),
+    el('section',null,el('h3',null,'チュートリアル'),el('div',{class:'row'},tutorialSong,tutorialVersion),
+      el('p',{class:'muted'},'初めて開いた人に最初に遊んでもらう曲です。ドン・カッ・連打の説明が自動で入ります。')),
+    el('section',null,el('h3',null,'デフォルト曲'),el('p',{class:'muted'},'チュートリアルが終わると最初から遊べる曲です。'),
+      songList(edit.defaults),songPicker('デフォルト曲に追加',key=>{if(!edit.defaults.includes(key))edit.defaults.push(key);})),
+    ...chapters,
+    el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:()=>{edit.chapters.push({name:`${edit.chapters.length+1}章`,songs:[]});redraw();}},'章を追加')));
 }
 function danForChart(c){return Lib.dans.find(d=>d.src!=='monthly'&&d.songs[2]===c);}
 
@@ -2286,9 +2468,10 @@ window.addEventListener('pagehide',stopMedley);
 window.addEventListener('resize',()=>{if(UI.tab==='medley'&&!document.hidden)drawMedleyTimeline();});
 
 /* ================= 画面: 共通 ================= */
-function setTab(t){if(t==='editor'&&S.noiseEdit!==true)t='settings';if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t);
-  for(const id of['select','dan','streak','multi','medley','records','load','settings','editor'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();}
-function refreshAll(){renderSongList();renderDetail();renderDans();renderStreak();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
+function setTab(t){if(t==='editor'&&S.noiseEdit!==true)t='settings';if(t==='story'&&!(S.noiseEdit===true&&storyAdmin()))t='settings';
+  if(t==='dan')loadDanSongs();if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t);
+  for(const id of['select','dan','streak','multi','medley','records','load','settings','editor','story'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();}
+function refreshAll(){renderStoryAdmin();renderSongList();renderDetail();renderDans();renderStreak();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
 // ポテンシャル（Arcaea 風）。譜面の定数は ★ の値、スコアは 1,000,000 満点を Arcaea の 10,000,000 換算にして評価する
 // 全良（全特良を含む）のときは、本家と違ってポテンシャルにボーナスを加える
 const ZEN_CROWNS=['zenryo','zentoku'],ZEN_BONUS=.5;
@@ -2305,8 +2488,11 @@ function potentialOf(C,score){
   return Math.max(0,v);}
 // ベスト（曲ごとの最高点、最大30件）と直近（最新30プレイのうち上位10件）を合わせて平均する（件数が足りないときは、ある分だけで割る）
 function calcPotential(){
-  const byUid=new Map(Lib.charts.filter(c=>!isExcluded(c.set)).map(c=>[c.uid,c]));
-  const pot=(uid,score,zen)=>{const c=byUid.get(uid);if(!c||!c.level)return 0;const v=potentialOf(c.level,score);return zen&&v>0?v+ZEN_BONUS:v;};
+  // 読み込んでいない未解禁の曲も、公開データの★で今までどおり数える。
+  const levels=new Map(storyOn()?Lib.publicLevels||[]:[]);
+  for(const c of Lib.charts)if(!Lib.excludedSets.has(c.set)&&(!isStoryLocked(c.set)||!levels.has(c.uid)))levels.set(c.uid,c.level);
+  const byUid=levels;
+  const pot=(uid,score,zen)=>{const level=byUid.get(uid);if(!level)return 0;const v=potentialOf(level,score);return zen&&v>0?v+ZEN_BONUS:v;};
   const best=Object.entries(Lib.best).filter(([uid,b])=>byUid.has(uid)&&b&&b.score>0).map(([u,b])=>pot(u,b.score,!!b.potZen)).sort((a,b)=>b-a).slice(0,30);
   const recent=(Lib.recent||[]).filter(r=>byUid.has(r.uid)).slice(-30).map(r=>pot(r.uid,r.score,!!r.zen)).sort((a,b)=>b-a).slice(0,10);
   const all=[...best,...recent];
@@ -2441,7 +2627,27 @@ function effectiveFolders(){
   }
   if(local)Object.assign(assignments,local.assignments);
   for(const [key,ids] of Object.entries(assignments))assignments[key]=ids.filter(id=>known.has(id));
-  return {...base,folders,assignments};
+  return storyFolders({...base,folders,assignments});
+}
+// ストーリー中は今のフォルダをすべて「プレイ」の中に入れ、「ストーリー」に章ごとのフォルダを置く。
+// これらは表示用の仮想フォルダで、保存と folders.json には含めない（sharedFolders）。
+const STORY_PLAY='story:play',STORY_ROOT='story:root';
+const isVirtualFolder=id=>typeof id==='string'&&id.startsWith('story:');
+function storyFolders(data){
+  const config=storyState.config;if(!config)return data;
+  const folders=data.folders.map(f=>f.parent?f:{...f,parent:STORY_PLAY});
+  folders.unshift({id:STORY_PLAY,name:'プレイ',parent:''},{id:STORY_ROOT,name:'ストーリー',parent:''});
+  const assignments={...data.assignments};
+  config.chapters.forEach((chapter,i)=>{
+    if(!storyAdmin()&&!chapter.songs.some(key=>storyState.keys.has(key)))return;
+    const id='story:chapter:'+i;folders.push({id,name:chapter.name,parent:STORY_ROOT});
+    for(const key of chapter.songs)assignments[key]=[...(assignments[key]||[]),id];
+  });
+  return {...data,folders,assignments};
+}
+function sharedFolders(data){
+  return {...data,folders:data.folders.filter(f=>!isVirtualFolder(f.id)).map(f=>isVirtualFolder(f.parent)?{...f,parent:''}:f),
+    assignments:Object.fromEntries(Object.entries(data.assignments).map(([key,ids])=>[key,ids.filter(id=>!isVirtualFolder(id))]))};
 }
 function songInFolder(set,data,id){
   const assigned=data.assignments[set.key];
@@ -2450,7 +2656,20 @@ function songInFolder(set,data,id){
 function excludedSet(set,data=effectiveFolders(),ids=RestrictedSongs.folderIds(data.folders)){
   return (data.assignments[set.key]??set.folderIds??[]).some(id=>ids.has(id));
 }
-const isExcluded=set=>!!Lib.excludedSets?.has(set);
+/* ================= ストーリー ================= */
+// content/story.json（または管理者がこのブラウザで試している設定）があるときだけ有効。
+// 未解禁の曲は読み込まず、管理者として表示した場合も成績を記録しない（失格曲と同じ扱い）。
+let repoStory=null,storyState={config:null,progress:Story.progressOf(null),keys:new Set()};
+function refreshStoryState(){
+  let draft=null;try{draft=Story.parse(store.get('kt.storyDraft',null));}catch(e){}
+  const config=draft||repoStory,progress=Story.progressOf(store.get('kt.story',null));
+  storyState={config,draft:!!draft,progress,keys:Story.unlocked(config,progress)};
+}
+refreshStoryState();
+const storyOn=()=>!!storyState.config;
+const storyAdmin=()=>RestrictedSongs.visible;
+const isStoryLocked=set=>!!set&&!!set.repoPath&&!set.detached&&storyOn()&&!storyState.keys.has(set.key);
+const isExcluded=set=>!!Lib.excludedSets?.has(set)||isStoryLocked(set);
 const showSet=set=>!isExcluded(set)||RestrictedSongs.visible;
 function preferredSongFolder(set,data){
   const assigned=data.assignments[set.key];
@@ -2532,7 +2751,7 @@ function folderToolbar(data){
   bar.append(form);
   if(data.folders.length){
     bar.append(el('button',{class:'btn small',onclick:()=>{
-      const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+      const url=URL.createObjectURL(new Blob([JSON.stringify(sharedFolders(data),null,2)],{type:'application/json'}));
       const link=el('a',{href:url,download:'folders.json'});link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }},'共有用 folders.json'));
   }
@@ -2542,7 +2761,7 @@ function folderToolbar(data){
 }
 function saveFolders(data){
   try{
-    if(data)localStorage.setItem('kt.folders',JSON.stringify(data));
+    if(data)localStorage.setItem('kt.folders',JSON.stringify(sharedFolders(data)));
     else localStorage.removeItem('kt.folders');
   }
   catch{toast('フォルダ設定を保存できませんでした','err');return false;}
@@ -2552,12 +2771,19 @@ function saveFolders(data){
 function browseFolders(data){
   if(RestrictedSongs.visible)return data.folders;
   const excluded=RestrictedSongs.folderIds(data.folders);
-  return data.folders.filter(folder=>!excluded.has(folder.id));
+  const folders=data.folders.filter(folder=>!excluded.has(folder.id));
+  if(!storyOn())return folders;
+  // ストーリー中は、遊べる曲が入っているフォルダ（とその親）だけを出す。解禁するにつれて増えていく。
+  const parentOf=new Map(data.folders.map(folder=>[folder.id,folder.parent]));
+  const filled=new Set([STORY_PLAY,STORY_ROOT]);
+  for(const set of playableSets())for(const id of data.assignments[set.key]||[])
+    for(let at=id;at&&!filled.has(at);at=parentOf.get(at))filled.add(at);
+  return folders.filter(folder=>filled.has(folder.id));
 }
 function visibleFolders(data){
   if(!data.folders.length||$('#filter').value.trim())return [];
   const folders=browseFolders(data).filter(f=>f.parent===(UI.folder||''));
-  if(!UI.folder)folders.push({id:UNASSIGNED,name:'未設定'});
+  if((UI.folder||'')===(storyOn()?STORY_PLAY:''))folders.push({id:UNASSIGNED,name:'未設定'});
   return folders;
 }
 function folderStrip(folder,selected,select){
@@ -3323,7 +3549,10 @@ function queueStreakStage(run){
 }
 function startStreak(mode){
   if((mode==='hard'&&streakClears.normal!==true)||waitForLibrary())return;
-  const run={mode,stages:OniStreak.STAGES[mode],groups:OniStreak.groupCharts(Lib.charts.filter(c=>!isExcluded(c.set))),used:new Set(),cleared:[]};
+  if(storyOn()&&!storyAdmin()&&!Lib.allSongsReady){
+    toast('鬼レンチャンの曲を読み込み中…');ensureStorySongs('all').then(ok=>{if(ok)startStreak(mode);});return;
+  }
+  const run={mode,stages:OniStreak.STAGES[mode],groups:OniStreak.groupCharts(Lib.charts.filter(c=>!Lib.excludedSets.has(c.set))),used:new Set(),cleared:[]};
   queueStreakStage(run);
   if(!run.picks.length){toast('必要な難易度の曲がそろっていません。','err');return;}
   streak=run;
@@ -3403,6 +3632,9 @@ const dojoSelection={monthly:null,kasane:null};
 function renderDans(focus=false){
   const box=$('#danlist');
   if(!box||$('#tab-dan').hidden)return;
+  if(storyOn()&&!storyAdmin()&&!Lib.danSongsReady){
+    box.replaceChildren(el('div',{class:'empty'},Lib.danSongsLoading?'段位の課題曲を読み込み中…':'段位の課題曲を読み込めませんでした。'));return;
+  }
   const period=monthlyPeriod();
   if(Lib.monthlyPeriod!==period||Lib.monthlyDirty)refreshMonthlyDans();
   const monthly=UI.danMode!=='kasane',mode=monthly?'monthly':'kasane';
@@ -3479,7 +3711,7 @@ function renderSettings(){
   $('#outLaneW').textContent=$('#setLaneW').value+'%';
   $('#setFalling').value=S.falling!==true?'taiko':S.perspective===true?'perspective':'flat';
   $('#setNoiseEdit').checked=S.noiseEdit===true;
-  $('#tabbtn-editor').hidden=S.noiseEdit!==true;
+  $('#tabbtn-editor').hidden=S.noiseEdit!==true;$('#tabbtn-story').hidden=!(S.noiseEdit===true&&storyAdmin());
   $('#setMissingGlyphs').checked=S.missingGlyphs===true;
   $('#setAuto').checked=S.auto;$('#setUnlock').checked=S.unlockAll;$('#setLowFx').checked=S.fx==='low';$('#setRecord').checked=S.record===true;$('#setRecord').disabled=!recSupported();
   if(!CAL.on&&CAL.result==null)$('#calSub').textContent=`いまのオフセット: ${S.offset>0?'+':''}${S.offset}ms`;}
@@ -3934,12 +4166,13 @@ let AUTOALL_FALLING=null;
 async function startAutoAll(set){if(waitForLibrary())return;const q=autoAllCharts(set);if(!q.length)return;ensureAudio();D=null;
   if(S.falling===true){AUTOALL_FALLING=true;S.falling=false;}// 複数レーン表示は太鼓画面のみ
   await runSong(mergeCharts(set,q));}
-async function startDan(dan){if(dan.songs.some(c=>c&&isExcluded(c.set))||waitForLibrary())return;ensureAudio();D={dan,idx:0,conds:dan.conds,tot:dan.tot,st:newStats(dan.tot.notes,dan.tot.chordNotes,'kasane'),results:[],auto:S.auto};openStage();await danInterlude();}
+async function startDan(dan){if(dan.songs.some(c=>c&&Lib.excludedSets.has(c.set))||waitForLibrary())return;ensureAudio();D={dan,idx:0,conds:dan.conds,tot:dan.tot,st:newStats(dan.tot.notes,dan.tot.chordNotes,'kasane'),results:[],auto:S.auto};openStage();await danInterlude();}
 async function danInterlude(){const chart=D.dan.songs[D.idx];G=null;D.interlude={t0:performance.now(),idx:D.idx,chart};startLoop();
   const p=getAudio(chart);await Promise.all([p.catch(()=>null),wait(2800)]);if(!D)return;D.interlude=null;await runSong(chart);}
 let songLoad=0;
 async function runSong(chart,prac,streakRun=null){
-  if(!showSet(chart.set)||(isExcluded(chart.set)&&(D||streakRun||prac?.weakness)))return;
+  if(Lib.excludedSets?.has(chart.set)?(!RestrictedSongs.visible||D||streakRun||prac?.weakness)
+    :(isStoryLocked(chart.set)&&!storyAdmin()&&!D&&!streakRun))return;
   if(chart.course==='sealed'&&!chart.set.editorAudio&&isLocked(chart)){
     if(!$('#stage').hidden)closeStage();
     toast(sealedLockText(chart));return;
@@ -4237,6 +4470,11 @@ function showWeaknessResult(res,targets){
 
 function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res;const potBefore=calcPotential();const clear=st.gauge>=CLEAR[chart.course];const crown=crownFor(st,{stats:{chordNotes:st.chordNotes}},clear);
   const excluded=isExcluded(chart.set);
+  let storyNote=null;
+  if(storyOn()&&!res.auto&&!res.prac&&!D&&!storyAdmin()){
+    if(tutorialRun&&res.chart===tutorialRun.chart){tutorialRun.el.hidden=true;tutorialRun=null;if(!storyState.progress.tutorial)storyNote=completeTutorial();}
+    else if(clear&&!excluded&&chart.set.repoPath)storyNote=storyCleared(chart.set.key);
+  }
   let newBest=false;const prevBest=(Lib.best[chart.uid]||{}).score||0;
   if(!excluded&&!res.auto&&!res.prac){markPlayed(chart.set);const b=Lib.best[chart.uid]||{score:0,crown:null};const nb={score:Math.max(b.score,st.score),crown:(CROWN_RANK[crown]||0)>(CROWN_RANK[b.crown]||0)?crown:b.crown,potZen:st.score>b.score?ZEN_CROWNS.includes(crown):!!b.potZen};newBest=st.score>b.score;Lib.best[chart.uid]=nb;store.set('kt.best',Lib.best);
     Lib.recent=[...(Lib.recent||[]),{uid:chart.uid,score:st.score,zen:ZEN_CROWNS.includes(crown),t:Date.now()}].slice(-30);store.set('kt.recent',Lib.recent);}
@@ -4254,7 +4492,7 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
         el('div',{class:'score-row'},el('div',{class:'res-score'},scoreEl,el('small',null,'点')),rankBadge(st.score)),
         excluded?el('div',{class:'best dim'},'失格曲のため記録していません'):res.prac?el('div',{class:'best dim'},`練習モード（×${res.prac.rate}・${fmtTime(res.prac.from)}〜${fmtTime(res.prac.to)}）のため記録していません`):res.auto?el('div',{class:'best dim'},'オート演奏のため記録していません'):newBest?el('div',{class:'best'},`自己ベスト更新（前回 ${fmtNum(prevBest)}）`):el('div',{class:'best dim'},`ベスト ${fmtNum(prevBest)}`),
         charBox,
-        potLine,
+        potLine,storyNote?el('p',{class:'res-note story-unlock'},storyNote):null,
         el('div',{class:'gwrap'},el('div',{class:'glab'},el('span',null,`魂ゲージ（クリア ${CLEAR[chart.course]/100}%）`),el('b',null,(st.gauge/100).toFixed(1)+'%')),
           el('div',{class:'gbar'},el('i',{style:`--w:${(st.gauge/100).toFixed(1)}%`}),el('b',{style:`--c:${CLEAR[chart.course]/100}%`})))),
       el('div',{class:'res-right'},judgeRows(st,st.notes,st.chordNotes),histBlock(st,res.win||WIN_HARD))));
@@ -5186,7 +5424,7 @@ $('#calPad').addEventListener('pointerdown',e=>{if(CAL.on){e.preventDefault();ca
 
 /* ================= タイトル画面 ================= */
 function titleOpen(){return!$('#title').hidden&&!$('#title').classList.contains('out');}
-function dismissTitle(){if(!titleOpen())return;const t=$('#title');t.classList.add('out');setTimeout(()=>{t.hidden=true;},340);
+function dismissTitle(){if(!titleOpen())return;const t=$('#title');t.classList.add('out');setTimeout(()=>{t.hidden=true;maybeOfferTutorial();},340);
   UI.gesture=true;ensureAudio();playSE('don');const s=Lib.sets.find(x=>x.key===UI.selSet&&showSet(x));if(!waitForLibrary()&&s)playPreview(s.charts[0]);}
 function renderTitleStat(){const kas=playableSets().flatMap(set=>set.charts).filter(c=>c.course==='kasane').length,passed=Lib.dans.filter(d=>Lib.danBest[d.key]).length;
   $('#tsStat').textContent=`${playableSets().length}曲 ・ 重譜面 ${kas} ・ 段位 合格 ${passed} / ${Lib.dans.length}`;
@@ -5274,13 +5512,16 @@ for(const b of document.querySelectorAll('.tab'))b.addEventListener('click',()=>
 $('#danMonthly').addEventListener('click',()=>{UI.danMode='monthly';renderDans();});
 $('#danKasane').addEventListener('click',()=>{UI.danMode='kasane';renderDans();});
 $('#filter').addEventListener('keydown',async event=>{
-  if(event.key!=='Enter'||!['/失格曲','/失格曲を隠す'].includes(event.target.value.trim()))return;
+  if(event.key!=='Enter'||!['/失格曲','/失格曲を隠す','/管理者','/管理者を終了'].includes(event.target.value.trim()))return;
   event.preventDefault();event.stopPropagation();
   const command=event.target.value.trim();event.target.value='';
   const message=await RestrictedSongs.acceptCommand(command);
   if(message)toast(message);
   if(!RestrictedSongs.visible&&RestrictedSongs.folderIds(effectiveFolders().folders).has(UI.folder))UI.folder='';
-  UI.chooseCourse=false;UI.selChart=null;stopPreview();refreshAll();
+  if(!RestrictedSongs.visible&&UI.tab==='story')setTab('select');
+  UI.chooseCourse=false;UI.selChart=null;stopPreview();buildDans();refreshAll();
+  // 管理者は未解禁の曲もすべて読み込んで表示する（記録はしない）。
+  if(RestrictedSongs.visible&&storyOn())loadRepositorySongs();
 });
 $('#filter').addEventListener('input',()=>{UI.folderCursor=null;renderSongList();renderDetail();});
 $('#sortSel').addEventListener('change',e=>{UI.sort=e.target.value;saveUIPrefs();renderSongList();});
@@ -5694,7 +5935,7 @@ const repoWrite=(key,value)=>IDB.tx('readwrite',store=>store.put(value,key),'rep
 const REPO_HASH=/^[a-f0-9]{40}$/;
 const REPO_CACHE_KEY=/^(?:blob:|file:.+@)([a-f0-9]{40})$/;
 const repoMetadata=new Map(),repoShadows=new Map();
-const repoMetadataKinds=['folders','dan','characters'];
+const repoMetadataKinds=['folders','dan','characters','story'];
 async function repositoryIndex(){
   const response=await fetch('content/manifest.json',{cache:'no-cache'});
   if(!response.ok)throw new Error('曲一覧 HTTP '+response.status);
@@ -5754,6 +5995,7 @@ async function syncRepositoryMetadata(index,cache){
       const text=path?decodeText(new Uint8Array((await readRepositoryFile(index,path,cache)).data)):null;
       if(kind==='folders')repoFolders=text?parseFolders(JSON.parse(text)):emptyFolders();
       else if(kind==='dan')Lib.danData=text?JSON.parse(text):null;
+      else if(kind==='story'){repoStory=text?Story.parse(JSON.parse(text)):null;refreshStoryState();}
       else Lib.characters=text?parseCharacters(text):[];
       repoMetadata.set(kind,hash);
       changed=true;
@@ -5761,11 +6003,19 @@ async function syncRepositoryMetadata(index,cache){
   }
   return {changed,failed};
 }
+// ストーリー中は解禁済みの曲と、段位道場・鬼レンチャンで必要になった曲（storyExtraPaths）だけ取得する。
+const storyExtraPaths=new Set();
+function wantRepositorySong(manifest,path){
+  if(!storyOn()||storyAdmin())return true;
+  const key=manifest.songKeys?.[path];
+  return !key||storyState.keys.has(key)||storyExtraPaths.has(path);
+}
 function planRepositorySongs(manifest){
   const byHash=new Map(Lib.sets.filter(s=>s.repoPath).map(s=>[s.repoHash,s]));
   const claimed=new Set(),pending=[];
   let renamed=false;
   for(const path of manifest.songs){
+    if(!wantRepositorySong(manifest,path))continue;
     const hash=manifest.hashes[path],loaded=byHash.get(hash),shadow=repoShadows.get(path);
     if(loaded&&!claimed.has(loaded)){
       claimed.add(loaded);
@@ -5886,10 +6136,11 @@ const chartEditor=createKasaneEditor({
     for(const{name,data}of saved){if(!/\.ktz$/i.test(name))continue;try{const s=await loadKtz(name,data);s.storeName=name;n++;}catch(e){Lib.loadWarn.push(`${name}: ${e.message}`);}}
     if(n){resolveAll();const first=Lib.sets.find(s=>showSet(s)&&!s.demo);if(first)UI.selSet=first.key;UI.selChart=null;}}
   try{await loadRepositorySongs();}finally{libraryBooting=false;await adoptPublishedMonthlyDans();refreshMonthlyDans();finishLibraryWait();}
+  await loadPublicSongInfo();
   const folders=effectiveFolders();
   if(folders.folders.length){UI.selSet=null;UI.selChart=null;UI.folderCursor=0;}
   else{const first=visibleSets()[0];if(first)selectSet(first.key,false);}
-  refreshAll();renderTitleStat();
+  refreshAll();renderTitleStat();maybeOfferTutorial();
 })();
 </script>
 

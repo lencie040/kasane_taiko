@@ -110,7 +110,9 @@ for (const pack of packs){
 const output=process.argv[2];
 const manifestPath=join(output,'content/manifest.json');
 const manifest=JSON.parse(readFileSync(manifestPath,'utf8'));
-writeFileSync(manifestPath,JSON.stringify({...manifest,excludedSongs:excludedPaths},null,2));
+// ストーリーで解禁済みの曲だけ取得できるよう、ファイルと曲IDの対応も載せる。
+const songKeys=Object.fromEntries(packs.map(pack=>[pack.path,pack.song.key]));
+writeFileSync(manifestPath,JSON.stringify({...manifest,excludedSongs:excludedPaths,songKeys},null,2));
 writeFileSync(join(output,'content/match-catalog.json'),JSON.stringify({format:1,charts:matches}));
 const catalog={format:1,songs,
   folders:[...folderMap.values()].map(({id,name,parent})=>({id,name,parent})),

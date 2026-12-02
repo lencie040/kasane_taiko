@@ -230,7 +230,7 @@ def build(output):
     output.mkdir(parents=True, exist_ok=True)
     for name in ['index.html', 'tap-test.html', 'difficulty.js', 'weakness.js', 'editor.js', 'editor.css', 'editor-tempo.js', 'beatmap.js',
                  'multiplayer-rules.js', 'multiplayer-peer.js', 'multiplayer-client.js', 'oni-streak.js', 'sealed-route.js', 'restricted-songs.js',
-                 'dan-dojo.js']:
+                 'dan-dojo.js', 'story.js']:
         shutil.copy2(ROOT / name, output / name)
     shutil.copytree(ROOT / 'vendor', output / 'vendor', dirs_exist_ok=True)
     assets = output / 'content'
@@ -238,7 +238,7 @@ def build(output):
     for name in ['fonts', 'characters']:
         if (CONTENT / name).is_dir():
             shutil.copytree(CONTENT / name, assets / name, dirs_exist_ok=True)
-    for name in ['folders.json', 'characters.csv']:
+    for name in ['folders.json', 'characters.csv', 'story.json']:
         if (CONTENT / name).is_file():
             shutil.copy2(CONTENT / name, assets / name)
 
@@ -301,7 +301,7 @@ def build(output):
                                  'conditions': {k: row[k] for k in conditions if row.get(k)}})
             manual.write_text(json.dumps({'format': 1, 'dans': dans}, ensure_ascii=False, indent=2), encoding='utf-8')
     manifest = {'format': 1, 'songs': songs, 'hashes': hashes, 'converted': count}
-    for key, name in [('dan', 'dans.json'), ('folders', 'folders.json'), ('characters', 'characters.csv')]:
+    for key, name in [('dan', 'dans.json'), ('folders', 'folders.json'), ('characters', 'characters.csv'), ('story', 'story.json')]:
         if (assets / name).is_file():
             manifest[key] = register(assets / name)
     (assets / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
