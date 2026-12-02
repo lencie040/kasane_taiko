@@ -2,9 +2,16 @@
   "format": 1,
   "tutorial": {
     "song": "u:yume_ak - お出迎え",
-    "version": "かんたん"
+    "version": ""
   },
-  "defaults": [],
+  "defaults": [
+    "editor:b81e35b9-bc4d-4282-83d3-cb3570c22ba8",
+    "u:tkk_8619 - 三花1番",
+    "u:lencie - 最終問題(lencie remix)",
+    "u:yume_ak - ごけぶりせんべいのテーマ",
+    "u:lencie - 参戦!超古獣レンシェー",
+    "u:lencie - 参戦!超古獣レンシェー!"
+  ],
   "chapters": [
     {
       "name": "1章",
@@ -16,6 +23,181 @@
         "n:yume_ak - luxury gelato",
         "u:yume_ak - 青い水平線の願い",
         "u:yume_ak - 今日もいいことあったよ!"
+      ]
+    },
+    {
+      "name": "2章",
+      "songs": [
+        "editor:d867a089-5871-4d35-b9f9-3513736bfe36",
+        "u:yume_ak - 美花咲くあの街へ",
+        "editor:c4ffe1fc-fd72-4e78-9f43-935379e598ba",
+        "u:yume_ak - 花誘ふ",
+        "u:yume_ak - 夜半の山から",
+        "u:yume_ak - あなたと眺める星々を",
+        "u:yume_ak - ラッキーレター",
+        "editor:4813627e-720f-4a0e-94ad-6e5f9f65c0fb"
+      ]
+    },
+    {
+      "name": "3章",
+      "songs": [
+        "u:yume_ak - 湖と夕焼けの空",
+        "u:yume_ak - 紅葉の畔",
+        "u:yume_ak - 无何之郷の鉄路",
+        "u:yume_ak - ゆりかもめの翔ぶ向こう側へ",
+        "u:yume_ak - 小さな私がいたから",
+        "u:havis - オリジナうゆ",
+        "n:yume_ak - kakehashi"
+      ]
+    },
+    {
+      "name": "4章",
+      "songs": [
+        "u:yume_ak - キューティーパーク",
+        "u:yume_ak - 百合色の楽園",
+        "editor:86efd094-8a71-4f4e-bd83-ff00734a3074",
+        "u:yume_ak - 舞愛の朝焼け",
+        "n:yume_ak - rainbow moonriver",
+        "u:yume_ak - 最後の花火大会",
+        "u:yume_ak - 少なくとも、今日は星まつり",
+        "u:yume_ak - みけゆめの旅館",
+        "u:yume_ak - 想いは無限大",
+        "u:yume_ak - 夢の最果て、隣で手を伸ばすあなたへ"
+      ]
+    },
+    {
+      "name": "5章",
+      "songs": [
+        "u:lencie - やる気が無い点p",
+        "editor:b902f6e8-4471-42ca-be96-b7842f531a05",
+        "editor:8fac4886-0201-42ea-8b78-e92d5dcb5b56",
+        "editor:9a1c621e-b324-4840-8fc5-a033c65a9ef5",
+        "u:yume_ak - レンシェー1番",
+        "u:lencie - vsレシェ姫",
+        "editor:26fda343-a2b3-4025-b631-7025bdfc24cf",
+        "u:lencie - vsキスプワシェー"
+      ]
+    },
+    {
+      "name": "6章",
+      "songs": [
+        "u:yume_ak - 奇跡の記憶",
+        "u:yume_ak - 緑色の靴",
+        "editor:5975de7e-98c4-4d90-9afd-a5a023419549",
+        "u:yume_ak - ふわふわスイーツパレード",
+        "u:yume_ak - 彩鉄発車メロディ",
+        "u:yume_ak - ファンタジーになれたら",
+        "u:yume_ak - キングマーケットのテーマ",
+        "editor:e489feae-878c-4477-91db-34fb48443bef"
+      ]
+    },
+    {
+      "name": "7章",
+      "songs": [
+        "u:yume_ak - バイナリスター",
+        "u:yume_ak - 風神姫ノ伝説",
+        "u:yume_ak - 灼熱",
+        "u:yume_ak - 一生覚えとけ!!",
+        "n:havis - mizuhamate",
+        "u:yume_ak - これからもずっと",
+        "editor:7947a3f0-9496-4967-8811-c8d64021e714",
+        "n:yume_ak - eternal prime",
+        "u:yume_ak - きらきらキャンドル",
+        "u:yume_ak - 姫君の脱走劇"
+      ]
+    },
+    {
+      "name": "8章",
+      "songs": [
+        "u:yume_ak - 爍雪の贖い",
+        "n:yume_ak - crystallus",
+        "u:yume_ak - 雨奈学術院のテーマ",
+        "editor:859daa09-b2d0-42f1-8298-ad04f7bef9ac",
+        "u:yume_ak - 頂天立地",
+        "u:yume_ak - 深紅色のドリームシティ",
+        "u:yume_ak - 希望のaquarium",
+        "editor:d546b2fa-a291-40f6-ad99-db892530aa94"
+      ]
+    },
+    {
+      "name": "9章",
+      "songs": [
+        "editor:036b9012-5fd8-49df-aa22-cdc0b3a67ff5",
+        "n:yume_ak - under galaxy",
+        "editor:2e62be3d-8c7a-4f49-8117-f6cb59e1f842",
+        "u:yume_ak - 未来宇宙の鼓動",
+        "u:yume_ak - 魔界に隠されし古文書",
+        "editor:91f40ba6-1bb7-4851-99f4-db1c94bac025",
+        "u:yume_ak - 最果ての街へ",
+        "n:havis - sacred",
+        "u:yume_ak - スカイマリンブルー",
+        "u:yume_ak - 恋月星"
+      ]
+    },
+    {
+      "name": "10章",
+      "songs": [
+        "editor:25f6bddc-32ca-4c28-a7e8-263ae9741371",
+        "editor:736da0fc-f380-4444-82bd-a8fbd27586ce",
+        "u:yume_ak - 赤い花のアイドル",
+        "u:yume_ak - 超特急みたいなアイドル",
+        "u:yume_ak - 凍り果てた僕らの休日",
+        "u:yume_ak - 雪景色と君にときめいて",
+        "u:lencie - 私を救い出して!"
+      ]
+    },
+    {
+      "name": "11章",
+      "songs": [
+        "u:lencie - 南国の人たちの競争",
+        "u:yume_ak - レンシェー・キャンディポップ",
+        "u:lencie - レンシェーオブミステリー",
+        "editor:0804f6bc-5e70-4dc0-a93b-30d6e8bec293",
+        "n:lencie - news",
+        "u:lencie - オオイルルンのテーマ",
+        "u:yume_ak - プライムが動き出すその時",
+        "u:yume_ak - 未来のピースフルロケット"
+      ]
+    },
+    {
+      "name": "12章",
+      "songs": [
+        "u:yume_ak - 幽霊みたいな夜行急行",
+        "n:yume_ak - gloomy ancient",
+        "n:yume_ak - crimson red",
+        "u:yume_ak - 私の話を聞いてください!!!!",
+        "u:yume_ak - 大急ぎのワルツ",
+        "u:yume_ak - it23のテーマ",
+        "u:yume_ak - あまそらの楽園",
+        "editor:394ef122-e6c0-4994-a469-dd2e8f1c9be3",
+        "u:havis - happy attraction!!"
+      ]
+    },
+    {
+      "name": "13章",
+      "songs": [
+        "u:yume_ak - カラフルパラダイス",
+        "n:yume_ak - (class 518)",
+        "u:yume_ak - クルリーアのおめかし",
+        "u:yume_ak - シティ・ブッソング",
+        "u:yume_ak - ハイテンション・オブ・ハイランド",
+        "u:yume_ak - 正真正銘の最終決戦",
+        "n:yume_ak - in the ending"
+      ]
+    },
+    {
+      "name": "14章",
+      "songs": [
+        "editor:fda249dc-6e89-4bfc-ac15-5f34c1b2688c",
+        "u:yume_ak - 新しい街が始まる",
+        "u:yume_ak - 桐㻳湊之唄",
+        "u:yume_ak - 桐窪支社テーマソング",
+        "editor:4dc6f010-8545-4561-bfe3-4332e2b929cb",
+        "editor:1aa07f58-577c-4af3-9cd5-f13bd9f7f6f8",
+        "n:yume_ak - sottospazio",
+        "u:yume_ak - 凍てつく魂",
+        "n:yume_ak - null_architect",
+        "editor:cfb13616-729f-4d4d-9fa2-0e829324bac4"
       ]
     }
   ]
