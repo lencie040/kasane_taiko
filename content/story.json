@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "tutorial": {
+    "song": "u:yume_ak - お出迎え",
+    "version": "かんたん"
+  },
+  "defaults": [],
+  "chapters": [
+    {
+      "name": "1章",
+      "songs": [
+        "u:yume_ak - くつろぎの空間",
+        "u:yume_ak - 素数みたいな恋がしたい",
+        "u:yume_ak - 青い水平線の幻想",
+        "u:yume_ak - 雪色の教会",
+        "n:yume_ak - luxury gelato",
+        "u:yume_ak - 青い水平線の願い",
+        "u:yume_ak - 今日もいいことあったよ!"
+      ]
+    }
+  ]
+}
