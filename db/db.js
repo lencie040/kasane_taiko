@@ -3,6 +3,9 @@
 const $=selector=>document.querySelector(selector);
 const controls={query:$('#query'),course:$('#course'),folder:$('#folder'),order:$('#order')};
 const results=$('#results'),status=$('#status');
+const clearFilters=$('#clear-filters'),showMore=$('#show-more'),columnLabels=$('#column-labels');
+const pageSize=36;
+let matches=[];
 const radarLabels=['物量','技術','リズム','視認難','ギミック'];
 const courses={easy:'かんたん',normal:'ふつう',hard:'むずかしい',oni:'おに',ura:'おに裏',kasane:'重',sealed:'封印'};
 const roman=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
@@ -97,9 +100,10 @@ function chartRow({song,chart}){
   const toggle=node('span','toggle');toggle.setAttribute('aria-hidden','true');
   const details=node('details','chart'+(chart.route?' sealed':''));
   details.id=chartHash(chart.uid).slice(1);
+  details.dataset.course=chart.course;
   details.append(node('summary','',
     node('div','song',cover,node('div','song-name',song.title,node('small','song-meta',song.artist||'—'))),
-    node('div','course-name',courses[chart.course],...(chart.version===courses[chart.course]?[]:[node('small','',chart.version)])),
+    node('div','course-name',node('span','course-badge',courses[chart.course]),...(chart.version===courses[chart.course]?[]:[node('small','',chart.version)])),
     node('span','value level',constant(chart)),
     node('span','value summary-bpm',bpm(chart.bpm),node('small','summary-unit','BPM')),
     node('span','value summary-notes',fmt(chart.notes),node('small','summary-unit','ノーツ')),
@@ -147,10 +151,22 @@ function chartOrder(a,b){
   }
 }
 
+function appendCharts(end){
+  const from=results.childElementCount;
+  results.append(...matches.slice(from,end).map(chartRow));
+  const remaining=matches.length-results.childElementCount;
+  showMore.hidden=remaining===0;
+  showMore.textContent=remaining>0?'さらに表示（残り '+fmt(remaining)+' 譜面）':'さらに表示';
+}
+
 function render(){
   if(!data)return;
   const characterView=view==='characters';
   $('#filters').hidden=characterView;
+  showMore.hidden=true;
+  columnLabels.hidden=true;
+  clearFilters.hidden=characterView||!(controls.query.value||controls.folder.value||
+    (view!=='sealed'&&controls.course.value)||controls.order.value!=='title');
   controls.course.closest('label').hidden=view==='sealed';
   $('#order-note').hidden=characterView||!controls.order.value.startsWith('level-');
   for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===view));
@@ -161,13 +177,19 @@ function render(){
   }
   const words=fold(controls.query.value).split(/\s+/).filter(Boolean);
   const folder=controls.folder.value,course=view==='sealed'?'sealed':controls.course.value;
-  const found=rows.filter(({song,chart,search})=>
+  matches=rows.filter(({song,chart,search})=>
     (!course||chart.course===course)&&
     (!folder||(folder==='@unassigned'?!song.folders.some(id=>folders.has(id)):song.folders.includes(folder)))&&
     words.every(word=>search.includes(word))).sort(chartOrder);
-  status.textContent=found.length?fmt(found.length)+'譜面 ・ '+fmt(new Set(found.map(row=>row.song.key)).size)+'曲':
+  status.textContent=matches.length?fmt(matches.length)+'譜面 ・ '+fmt(new Set(matches.map(row=>row.song.key)).size)+'曲':
     '条件に一致する譜面がありません。';
-  results.replaceChildren(...found.map(chartRow));
+  results.replaceChildren();
+  columnLabels.hidden=matches.length===0;
+  if(!matches.length){
+    results.append(node('p','empty','曲名の一部で検索するか、コース・フォルダの絞り込みを解除してください。'));
+    return;
+  }
+  appendCharts(pageSize);
 }
 
 function openHash(){
@@ -176,13 +198,16 @@ function openHash(){
   let uid;
   try{uid=decodeURIComponent(hash.slice(6));}catch{return;}
   if(!byUid?.has(uid))return;
-  let entry=document.getElementById(chartHash(uid).slice(1));
-  if(!entry){
+  let index=view==='characters'?-1:matches.findIndex(row=>row.chart.uid===uid);
+  if(index===-1){
     view='charts';
     for(const key of ['query','course','folder'])controls[key].value='';
     render();
-    entry=document.getElementById(chartHash(uid).slice(1));
+    index=matches.findIndex(row=>row.chart.uid===uid);
   }
+  if(index>=results.childElementCount)appendCharts(index+1);
+  const entry=document.getElementById(chartHash(uid).slice(1));
+  if(!entry)return;
   const {song,chart}=byUid.get(uid);
   populate(entry,song,chart);entry.open=true;
   entry.scrollIntoView({block:'start'});entry.querySelector('summary').focus({preventScroll:true});
@@ -194,6 +219,17 @@ for(const button of document.querySelectorAll('[data-view]'))button.addEventList
   render();
 });
 for(const input of Object.values(controls))input.addEventListener(input.type==='search'?'input':'change',render);
+showMore.addEventListener('click',()=>{
+  const firstNew=results.childElementCount;
+  appendCharts(firstNew+pageSize);
+  results.children[firstNew]?.querySelector('summary')?.focus({preventScroll:true});
+});
+clearFilters.addEventListener('click',()=>{
+  for(const key of ['query','course','folder'])controls[key].value='';
+  controls.order.value='title';
+  render();
+  controls.query.focus();
+});
 window.addEventListener('hashchange',openHash);
 results.addEventListener('click',event=>{
   if(event.target.closest('a')?.hash===location.hash&&location.hash)openHash();
