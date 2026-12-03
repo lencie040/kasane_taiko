@@ -1430,7 +1430,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <div id="drop" hidden>.ktz をここにドロップ</div>
 
 <script src="content/fonts/murecho-glyphs.js"></script>
-<script src="beatmap.js?v=sealed"></script>
+<script src="beatmap.js?v=triple-seal"></script>
 <script src="dan-dojo.js?v=1"></script>
 <script src="story.js?v=1"></script>
 <script src="difficulty.js?v=inserted-16ths"></script>
@@ -1444,7 +1444,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="weakness.js?v=context"></script>
 <script src="editor-tempo.js"></script>
 <script src="sealed-route.js?v=sealed-potential"></script>
-<script src="editor.js?v=slow-play"></script>
+<script src="editor.js?v=triple-seal"></script>
 <script>
 'use strict';
 /* ================= 定数 ================= */
@@ -3350,22 +3350,32 @@ function chartRadar(chart){
 
 /* osu! 標準外の封印は、同梱設定・公開設定・ブラウザ内の編集から読み込む。 */
 function noiseData(c){return store.get(noiseKey(c),c.archiveNoise??{});}
-function hasSealedNotes(c){const data=noiseData(c);return c.targets.some((t,i)=>{if(!noiseEligible(t))return false;const v=data&&data[noiseId(t,i)];return Array.isArray(v)&&(t.type==='single'?[t]:t.notes).some((n,j)=>v[j]==='left'||v[j]==='right');});}
+function hasSealedNotes(c){
+  const data=noiseData(c);
+  return c.targets.some((target,i)=>readSealedSides(target,data?.[noiseId(target,i)]).some(Boolean));
+}
 function sealBadge(c){return el('span',{class:'seal-badge','data-seal-chart':c.uid,hidden:!hasSealedNotes(c),title:'封印ノーツ搭載譜面','aria-label':'封印ノーツ搭載譜面'},'封印');}
-function noiseEligible(t){return t.type==='single'||(t.type==='chord'&&t.notes.length===2&&t.reqD===1&&t.reqK===1&&!t.notes.some(n=>n.big));}
 function noiseKey(c){return 'kasane-red-noise-v1:'+c.uid;}
 function noiseId(t,i){return i+':'+t.t+':'+(t.type==='single'?t.color+(t.big?'B':''):t.notes.map(n=>n.color+(n.big?'B':'')).join(''));}
 function rateChart(c){
   const data=c.uid?noiseData(c):c.archiveNoise;
-  const sealAt=data&&Object.keys(data).length?(target,i)=>noiseEligible(target)?data[noiseId(target,i)]:null:null;
+  const sealAt=data&&Object.keys(data).length?(target,i)=>readSealedSides(target,data[noiseId(target,i)]):null;
   return estimateKasaneDifficulty(c,c.course,sealAt);
 }
-function loadNoise(c){const data=noiseData(c);c.targets.forEach((t,i)=>{const v=data&&data[noiseId(t,i)];const ns=t.type==='single'?[t]:t.notes;ns.forEach((n,j)=>{n.noise=noiseEligible(t)&&Array.isArray(v)&&['left','right'].includes(v[j])?v[j]:null;});});}
+function loadNoise(c){
+  const data=noiseData(c);
+  c.targets.forEach((target,i)=>{
+    const sides=readSealedSides(target,data?.[noiseId(target,i)]);
+    const notes=target.type==='single'?[target]:target.notes;
+    notes.forEach((note,j)=>{note.noise=sides[j];});
+  });
+}
 function saveNoise(c){
   const data={};
   c.targets.forEach((t,i)=>{
     const notes=t.type==='single'?[t]:t.notes;
-    if(noiseEligible(t)&&notes.some(n=>n.noise))data[noiseId(t,i)]=notes.map(n=>n.noise||null);
+    const sides=readSealedSides(t,notes.map(n=>n.noise));
+    if(sides.some(Boolean))data[noiseId(t,i)]=sides;
   });
   try{localStorage.setItem(noiseKey(c),JSON.stringify(data));}
   catch(e){toast('保存できません。ブラウザの保存容量・設定を確認してください','err');return false;}
@@ -3814,7 +3824,7 @@ function abFor(chart,prac,auto=S.auto){
 // 封印ノーツ（能力）：通常のノーツを確率 p で左右どちらかの封印にする
 function applySeal(targets,p){if(!p)return targets;
   const mark=n=>{if(!n.noise&&Math.random()<p)n.noise=Math.random()<.5?'left':'right';};
-  for(const t of targets){if(t.type==='single')mark(t);else for(const n of t.notes)mark(n);}
+  for(const t of targets){if(t.type==='single')mark(t);else for(const n of t.notes)if(canSealNote(t.notes,n))mark(n);}
   return targets;}
 // 通常プレイ後：連打数の記録、獲得判定、経験値、結果カードの作成
 function charAfterPlay(chart,st,clear,res){
@@ -4084,7 +4094,7 @@ function autoplayRows(now){const T=G.targets,played={};
     if(autoRollDue(r,now)){G.autoSide^=1;const role=G.autoSide?'donL':'donR';G.flash[role]=performance.now();rollHit(r,'d');}}}
 function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.targets;
   for(let i=G.cursor;i<T.length;i++){const tg=T[i];if(tg.t>now)break;if(tg.judged||tg.autoDone)continue;tg.autoDone=true;
-    if(tg.type==='chord'&&tg.notes.some(n=>n.noise)){tg.notes.forEach(n=>press(noiseRole(n),tg.t,true));}
+    if(tg.type==='chord'&&tg.notes.some(n=>n.noise)){fallingRoles(tg,0).forEach(role=>press(role,tg.t,true));}
     else if(tg.type==='single'&&tg.noise){press(noiseRole(tg),tg.t,true);}
     else if(tg.type==='chord'){const rs=[];if(tg.reqD>=1)rs.push('donL');if(tg.reqD>=2)rs.push('donR');if(tg.reqK>=1)rs.push('kaL');if(tg.reqK>=2)rs.push('kaR');rs.forEach(r=>press(r,tg.t,true));}
     else{G.autoSide^=1;const s=G.autoSide;const r1=tg.color==='d'?(s?'donL':'donR'):(s?'kaL':'kaR');press(r1,tg.t,true);
@@ -4453,8 +4463,7 @@ function beginWeaknessLesson(res){
     const data=noiseData(chart);
     if(!data||!Object.keys(data).length)return ()=>null;
     return (target,index)=>{
-      const sides=noiseEligible(target)?data?.[noiseId(target,index)]:null;
-      return Array.isArray(sides)?sides:null;
+      return readSealedSides(target,data[noiseId(target,index)]);
     };
   });
   if(!rounds.length)toast('近い配置が見つからなかったため、元の難所を練習します');
@@ -5525,7 +5534,7 @@ function renderGuide(){const b=$('#howtoBody');b.innerHTML='';const K=S.keys.map
       el('ul',{class:'glist'},
         el('li',null,el('b',null,'左半分を封印'),'：左手の ',kc(0),'・',kc(1),' は不可。ドンは ',kc(2),'、カッは ',kc(3),' で叩きます。'),
         el('li',null,el('b',null,'右半分を封印'),'：右手の ',kc(2),'・',kc(3),' は不可。ドンは ',kc(1),'、カッは ',kc(0),' で叩きます。')),
-      el('p',null,'同時押しに置けるのは、小さいドン1個＋小さいカッ1個の列だけです。それぞれの音符の封印を確認して同時に叩きます。禁止された手で叩くと、その列はすべて不可です。大きい単音符に封印がある場合は、封印されていない側の片手で叩きます。'),
+      el('p',null,'小ドンと小カッの2つ同時押しでは両方に置けます。小音符3つの同時押しでは、1個だけある色の音符に置けます。それぞれの音符の封印を確認して同時に叩きます。禁止された手で叩くと、その列はすべて不可です。大きい単音符に封印がある場合は、封印されていない側の片手で叩きます。'),
       el('p',{class:'gnote'},'編集するには「設定」で「編集モード」にし、曲詳細の「封印ノーツを視覚的に編集」を開きます。スライダーで時刻を移動し、音符の左／右半分をクリックして配置。同じ側を再クリックすると解除できます。変更は自動保存されます。編集をOFFにしても、配置済みの封印ノーツは演奏に反映されます。')),
     sec('ミスになる押し方',el('p',null,'次のどれかになると、その列の音符はすべて「不可」です。'),
       el('ul',{class:'glist'},el('li',null,el('b',null,'多すぎる'),'：ドン1つの列で ',kc(1),' と ',kc(2),' を両方叩く'),el('li',null,el('b',null,'足りない'),'：ドン2つの列で ',kc(1),' だけ叩く'),
@@ -6161,7 +6170,7 @@ const taikoOnline=createTaikoMultiplayer({
 });
 const chartEditor=createKasaneEditor({
   pane:$('#tab-editor'),charts:()=>Lib.charts.filter(c=>!isExcluded(c.set)),characters:()=>Lib.characters,courseInfo:COURSES,parseOsu,rateChart,sortCharts,levelText,norm,text:murechoText,
-  loadNoise,saveNoise,noiseId,noiseEligible,findFile,decodeText,demoOsu,nk,coverElement,
+  loadNoise,saveNoise,noiseId,canSealNote,readSealedSides,findFile,decodeText,demoOsu,nk,coverElement,
   audio:()=>ensureAudio(),decodeAudio:decodeGameAudio,getAudio,hit:playSE,noiseData,sameVersion,effectiveFolders:()=>{const data=effectiveFolders();return {...data,folders:browseFolders(data)};},folderTrail,
   saveDraft:(draft)=>IDB.tx('readwrite',s=>s.put(draft,'editor-draft'),'repository'),
   readDraft:()=>IDB.tx('readonly',s=>s.get('editor-draft'),'repository'),

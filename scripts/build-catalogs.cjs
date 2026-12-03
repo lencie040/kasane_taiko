@@ -1,7 +1,7 @@
 const RestrictedSongs = require('../restricted-songs.js');
 const {mkdirSync, readFileSync, writeFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {COURSE_ALIAS, norm, parseOsu, guessCourse} = require('../beatmap');
+const {COURSE_ALIAS, norm, parseOsu, guessCourse, readSealedSides} = require('../beatmap');
 const {estimateKasaneDifficulty,chartRadarScores,validManualLevel} = require('../difficulty');
 const SealedRoute = require('../sealed-route');
 const DanDojo = require('../dan-dojo.js');
@@ -35,10 +35,8 @@ function readCharts(pack){
     chart.uid = pack.song.key+'::'+chart.meta.version;
     const sealAt = (target,i) => {
       const notes = target.type==='single'?[target]:target.notes;
-      if (notes.length>1 && (notes.length!==2||target.reqD!==1||target.reqK!==1||notes.some(n=>n.big))) return [];
       const id = i+':'+target.t+':'+notes.map(n=>n.color+(n.big?'B':'')).join('');
-      const sides = entry.noise?.[id];
-      return notes.map((_,j)=>sides?.[j]==='left'||sides?.[j]==='right'?sides[j]:null);
+      return readSealedSides(target,entry.noise?.[id]);
     };
     chart.seals = chart.targets.map(sealAt);
     chart.rating = estimateKasaneDifficulty(chart,chart.course,(_,i)=>chart.seals[i]);

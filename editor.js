@@ -247,9 +247,6 @@ function createKasaneEditor(game) {
     }
     return out;
   };
-  function canSeal(notes) {
-    return notes?.length===1||(notes?.length===2&&!notes.some(o=>o.big)&&notes[0].color!==notes[1].color);
-  }
   function validate(objects) {
     const groupsByTime=groups(objects);
     const times=[...groupsByTime.keys()].sort((a,b)=>a-b);
@@ -260,7 +257,7 @@ function createKasaneEditor(game) {
       for(const type of ['d','k']){
         if(notes.reduce((sum,n)=>sum+(n.color===type?(n.big?2:1):0),0)>2)return '同時押しはドン・カッそれぞれ2入力までです。大音符は2入力として数えます。';
       }
-      if(notes.some(o=>o.seal)&&!canSeal(notes))return '封印付きの同時押しは小ドン1個＋小カッ1個までです。';
+      if(notes.some(o=>o.seal&&!game.canSealNote(notes,o)))return '同時押しの封印は、2つなら小ドン＋小カッ、3つなら1個だけある色の小音符に置けます。';
     }
     const durations=objects.filter(o=>o.type!=='note');
     if(durations.some(o=>o.end-o.t<(o.type==='balloon'?100:40)))return '連打は40 ms以上、風船は100 ms以上にしてください。';
@@ -1071,7 +1068,8 @@ function createKasaneEditor(game) {
     const stacks=groups(sorted()),noise={};
     chart.targets.forEach((t,i)=>{
       const notes=stacks.get(t.t)||[];
-      if(game.noiseEligible(t)&&notes.some(o=>o.seal))noise[game.noiseId(t,i)]=notes.map(o=>o.seal||null);
+      const sides=game.readSealedSides(t,notes.map(o=>o.seal));
+      if(sides.some(Boolean))noise[game.noiseId(t,i)]=sides;
     });
     chart.archiveNoise=noise;
     chart.course=draft.meta.course==='sealed'?'sealed':chart.stats.chords?'kasane':draft.meta.course;

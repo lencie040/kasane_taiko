@@ -58,4 +58,18 @@ function guessCourse(c){const v=norm(c.meta.version);
   if(/muzukashii|muzu|hard|むずかし|難し/.test(v))return'hard';if(/inner|ura|裏/.test(v))return'ura';if(/oni|おに|鬼/.test(v))return'oni';
   const nps=c.stats.notes/Math.max(1,(c.length-c.firstT)/1000);return nps<1.6?'easy':nps<2.6?'normal':nps<4?'hard':'oni';}
 
-if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse, segAt };
+function canSealNote(notes, note) {
+  if(notes.length===1)return true;
+  return (notes.length===2||notes.length===3)&&notes.every(n=>!n.big)&&
+    notes.filter(n=>n.color===note.color).length===1;
+}
+
+function readSealedSides(target, sides) {
+  const notes=target.type==='chord'?target.notes:[target];
+  return notes.map((note,i)=>{
+    const side=Array.isArray(sides)?sides[i]:null;
+    return (side==='left'||side==='right')&&canSealNote(notes,note)?side:null;
+  });
+}
+
+if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse, segAt, readSealedSides, canSealNote };
