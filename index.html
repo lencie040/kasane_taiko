@@ -1,4 +1,21 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.seal-badge{display:inline-block;vertical-align:middle;padding:2px 6px;border:1px solid #ff526b;border-radius:4px;background:#3b1021;color:#ffb4c0;font-size:11px;font-weight:800;line-height:1.3;white-space:nowrap;letter-spacing:.04em}.seal-badge[hidden]{display:none}
+
+.training-header{padding:clamp(14px,3vw,24px);border:2px solid #5e304f;border-radius:16px;background:linear-gradient(120deg,#f9e5d5,#fff6dc)}
+.training-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.training-summary>div{display:grid;align-content:center;padding:8px 12px;background:#fffaf0;border:1px solid #dcc1bc;border-radius:9px}
+.training-summary strong{font-size:clamp(1.18rem,2.5vw,1.65rem);color:#602147}
+.training-skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.training-skill h3{display:flex;justify-content:space-between;gap:8px}
+.training-skill p{margin:.25rem 0 .65rem}
+.training-library .training-search,.training-song{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.training-search{margin:.55rem 0}
+.training-search input[type=search]{flex:1;min-width:min(100%,15rem)}
+.training-song{justify-content:space-between;flex-wrap:nowrap;padding:.65rem .2rem;border-top:1px solid #d9bfc6}
+.training-song b{overflow-wrap:anywhere}.training-song small{display:block}.training-song button{flex:none}
+.training-habit{color:#862048;font-weight:750}
+#trainingMore{margin-top:.6rem}
+@media(max-width:620px){.training-summary,.training-skills{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style></head><body>
 <title>重ね太鼓</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1173,6 +1190,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
       <button class="tab is-on" data-tab="select" id="tabbtn-select">曲選択</button>
       <button class="tab" data-tab="dan" id="tabbtn-dan">段位道場</button>
       <button class="tab" data-tab="streak" id="tabbtn-streak">鬼レンチャン</button>
+      <button class="tab" data-tab="training" id="tabbtn-training">育成ゲーム</button>
       <button class="tab" data-tab="multi" id="tabbtn-multi">オンライン対戦</button>
       <button class="tab" data-tab="medley" id="tabbtn-medley">作業用BGM</button>
       <button class="tab" data-tab="records" id="tabbtn-records">記録</button>
@@ -1241,6 +1259,27 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
   <section class="pane" id="tab-streak" hidden>
     <h2 class="h-sec">鬼レンチャン</h2>
     <div id="streakUi"></div>
+  </section>
+
+  <section class="pane" id="tab-training" hidden>
+    <div class="training-header">
+      <h2 class="h-sec">育成ゲーム</h2>
+      <p class="lead">AIの演奏を観戦し、クリアで得たポイントを能力に振り分けます。</p>
+      <div id="trainingSummary" class="training-summary" aria-live="polite"></div>
+      <p id="trainingFatigue" class="lead"></p>
+    </div>
+    <div id="trainingSkills" class="training-skills"></div>
+    <div class="card training-library">
+      <h3>演奏させる譜面</h3>
+      <div class="training-search">
+        <input id="trainingQuery" type="search" aria-label="演奏させる譜面を検索" placeholder="曲名・アーティスト・コース">
+        <label><input id="trainingCleared" type="checkbox"> AIクリア済み</label>
+        <small id="trainingCount" role="status"></small>
+      </div>
+      <p class="lead">現在の実力に近い譜面から表示します。同じ曲の連続プレイで付いた癖は、練習や能力アップで克服できます。</p>
+      <div id="trainingSongs"></div>
+      <button type="button" class="btn small" id="trainingMore" hidden>さらに表示</button>
+    </div>
   </section>
 
   <section class="pane" id="tab-multi" hidden>
@@ -1441,6 +1480,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="match-config.js"></script>
 <script src="multiplayer-client.js?v=opponent-lane"></script>
 <script src="oni-streak.js"></script>
+<script src="training.js?v=1"></script>
 <script src="weakness.js?v=context"></script>
 <script src="editor-tempo.js"></script>
 <script src="sealed-route.js?v=sealed-potential"></script>
@@ -2501,8 +2541,8 @@ window.addEventListener('resize',()=>{if(UI.tab==='medley'&&!document.hidden)dra
 /* ================= 画面: 共通 ================= */
 function setTab(t){if(t==='editor'&&S.noiseEdit!==true)t='settings';if(t==='story'&&!(S.noiseEdit===true&&storyAdmin()))t='settings';
   if(t==='dan')loadDanSongs();if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t);
-  for(const id of['select','dan','streak','multi','medley','records','load','settings','editor','story'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();}
-function refreshAll(){renderStoryAdmin();renderSongList();renderDetail();renderDans();renderStreak();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
+  for(const id of['select','dan','streak','training','multi','medley','records','load','settings','editor','story'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();}
+function refreshAll(){renderStoryAdmin();renderSongList();renderDetail();renderDans();renderStreak();renderTraining();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
 // ポテンシャル（Arcaea 風）。譜面の定数は ★ の値、スコアは 1,000,000 満点を Arcaea の 10,000,000 換算にして評価する
 // 全良（全特良を含む）のときは、本家と違ってポテンシャルにボーナスを加える
 const ZEN_CROWNS=['zenryo','zentoku'],ZEN_BONUS=.5;
@@ -3586,6 +3626,133 @@ function dojoCard(d,period){
       d.warn?el('p',{class:'notice'},d.warn):null));
 }
 
+/* ================= 育成ゲーム ================= */
+let trainee=TaikoTraining.restore(store.get('kt.training',{}));
+const saveTraining=()=>store.set('kt.training',trainee);
+const trainingNumber=new Intl.NumberFormat('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
+let trainingQuery='',trainingOnlyCleared=false,trainingLimit=12;
+const trainingStarter=(()=>{
+  const demo={...DEMOS[0],id:'training-starter',title:'夜祭りの合図（入門）',measures:10,kiai:[7,9],rollAt:5};
+  const chart=parseOsu(demoOsu(demo,demo.charts[0]));
+  chart.set={key:demo.id,title:demo.title,artist:'重ね太鼓',demo,charts:[chart]};
+  return Object.assign(chart,{uid:demo.id,course:'easy',level:1});
+})();
+function trainingCharts(){
+  return [trainingStarter,...Lib.charts.filter(chart=>!isExcluded(chart.set)&&!isLocked(chart)&&!chart.multiRow&&
+    chart.targets.length&&(chart.set.demo||findFile(chart.set,chart.audio,chart.dir,'audio')))];
+}
+function trainingPattern(pattern){
+  return pattern.split('.').map(part=>[...part].map(c=>c==='d'?'ド':'カ').join('+')).join('・');
+}
+function renderTraining(){
+  if(UI.tab!=='training')return;
+  const now=Date.now(),pot=TaikoTraining.potential(trainee,now);
+  const load=TaikoTraining.fatigueLoad(trainee,now),capacity=TaikoTraining.capacity(trainee);
+  const label=(name,value)=>el('div',null,el('small',null,name),el('strong',{class:'num'},value));
+  $('#trainingSummary').replaceChildren(
+    label('AIポテンシャル',trainingNumber.format(pot.base)),
+    label('現在の実力',trainingNumber.format(pot.effective)),
+    label('成長ポイント',fmtNum(trainee.points)),
+    label('今日の演奏負荷',load.toFixed(1)+' / '+capacity.toFixed(1)));
+  const tired=pot.base-pot.effective>.005;
+  $('#trainingFatigue').textContent=tired?'疲労で実力が低下しています。日本時間の午前0時に回復します。':
+    '演奏で疲労がたまり、スタミナを上げると疲れにくくなります。日本時間の午前0時に回復します。';
+  $('#trainingSkills').replaceChildren(...Object.entries(TaikoTraining.skills).map(([key,[name,help]])=>
+    el('article',{class:'card training-skill'},el('h3',null,name,el('span',{class:'num'},fmtNum(trainee.skills[key]))),
+      el('p',null,help),
+      el('div',{class:'row'},...[1,5].map(amount=>el('button',{type:'button',class:'btn small',
+        disabled:trainee.points<amount||trainee.skills[key]+amount>10000,
+        'aria-label':name+'に'+amount+'ポイント振る',
+        onclick:()=>{if(TaikoTraining.spend(trainee,key,amount)){saveTraining();renderTraining();}}
+      },'+'+amount))))));
+  renderTrainingCharts();
+}
+function renderTrainingCharts(){
+  if(UI.tab!=='training')return;
+  const effective=TaikoTraining.potential(trainee,Date.now()).effective;
+  const query=norm(trainingQuery);
+  const charts=trainingCharts().filter(c=>
+    (!trainingOnlyCleared||trainee.best[c.uid]?.clear)&&
+    (!query||norm([c.set.title,c.set.artist,c.meta.version,COURSES[c.course].jp].join(' ')).includes(query)));
+  charts.sort((a,b)=>Math.abs(TaikoTraining.difficulty(a)-effective)-Math.abs(TaikoTraining.difficulty(b)-effective)||
+    Number(!!a.set.demo)-Number(!!b.set.demo)||a.set.title.localeCompare(b.set.title,'ja'));
+  $('#trainingCount').textContent=fmtNum(charts.length)+'譜面';
+  $('#trainingMore').hidden=charts.length<=trainingLimit;
+  const cards=charts.slice(0,trainingLimit).map(chart=>{
+    const best=trainee.best[chart.uid],habit=trainee.habits[chart.uid];
+    return el('article',{class:'training-song'},el('div',null,
+      el('b',null,chart.set.title),el('small',null,
+        [COURSES[chart.course].jp+' '+levelText(chart),chart.meta.version!==COURSES[chart.course].jp?chart.meta.version:'',
+          chart.set.demo?'練習用デモ':'',best?.clear?'クリア済み':'',best?'AIベスト '+fmtNum(best.score):''].filter(Boolean).join(' ・ ')),
+      habit?el('small',{class:'training-habit'},'癖 '+trainingPattern(habit.pattern)+'（'+(habit.strength>=1.05?'強い':habit.strength>=.55?'中':'弱い')+'）'):null),
+      el('button',{class:'btn small primary',type:'button',onclick:()=>startTraining(chart)},'観戦する'));
+  });
+  $('#trainingSongs').replaceChildren(...(cards.length?cards:[el('p',{class:'lead'},'条件に合う譜面がありません。')]));
+}
+function startTraining(chart){
+  if(waitForLibrary()||isExcluded(chart.set)||isLocked(chart))return;
+  ensureAudio();
+  D=null;
+  runSong(chart,null,null,true);
+}
+function playTraining(run,now){
+  const bot=run.trainee;
+  while(bot.index<bot.events.length&&bot.events[bot.index].time<=now){
+    const event=bot.events[bot.index++];
+    if(event.roll){
+      if(!event.roll.done){
+        run.flash[bot.index%2?'donL':'donR']=performance.now();
+        playSE('don');
+        rollHit(event.roll,'d',event.time);
+      }
+      continue;
+    }
+    if(event.why!=='miss'){
+      let roles=fallingRoles(event.target,bot.index);
+      if(event.why==='color')roles=[event.target.color==='d'?'kaL':'donL'];
+      if(event.why==='noise')roles=roles.map(role=>role.slice(0,-1)+(role.endsWith('L')?'R':'L'));
+      if(event.why==='mismatch')roles=roles.slice(0,-1);
+      for(const role of roles)run.flash[role]=performance.now();
+      for(const color of new Set(roles.map(role=>ROLE_COLOR[role])))playSE(color==='d'?'don':'ka');
+    }
+    judge(event.target,event.kind,event.offset,event.why);
+  }
+  while(run.targets[run.cursor]?.judged)run.cursor++;
+  if(now>run.endAt)finishSong();
+}
+function finishTraining(run){
+  const {chart,st}=run,clear=st.gauge>=CLEAR[chart.course];
+  const {earned,change}=TaikoTraining.finish(trainee,chart,st,clear,run.trainee.events);
+  saveTraining();
+  const crown=crownFor(st,chart,clear);
+  fxStamp(crown||'fail');
+  setTimeout(()=>{
+    if(G!==run||$('#stage').hidden)return;
+    cancelAnimationFrame(rafId);rafId=0;
+    const card=$('#resultCard');
+    card.className='ov-card';
+    setResultChar(null);
+    card.replaceChildren(el('h2',null,clear?'AIがクリア！':'AIの演奏結果'),
+      el('p',null,chart.set.title+' ・ '+COURSES[chart.course].jp+' '+levelText(chart)),
+      el('p',{class:'res-score num'},fmtNum(st.score)+' 点'),
+      el('p',{class:'notice'},clear?'成長ポイント +'+earned:'クリアすると成長ポイントを獲得できます'),
+      change?el('p',{class:'training-habit'},change):null,
+      el('p',null,'魂ゲージ '+(st.gauge/100).toFixed(1)+'% ・ 最大コンボ '+fmtNum(st.maxCombo)),
+      judgeRows(st,st.notes,st.chordNotes),histBlock(st,run.win),
+      el('div',{class:'ov-btns'},
+        el('button',{class:'btn primary','data-result-back':true,onclick:closeStage},'育成へ戻る'),
+        el('button',{class:'btn',onclick:()=>{$('#result').hidden=true;startTraining(chart);}},'もう一度観戦')));
+    $('#result').hidden=false;UI.resultAt=performance.now();
+  },1400);
+}
+$('#trainingQuery').addEventListener('input',event=>{
+  trainingQuery=event.target.value;trainingLimit=12;renderTrainingCharts();
+});
+$('#trainingCleared').addEventListener('change',event=>{
+  trainingOnlyCleared=event.target.checked;trainingLimit=12;renderTrainingCharts();
+});
+$('#trainingMore').addEventListener('click',()=>{trainingLimit+=12;renderTrainingCharts();});
+
 /* ================= 鬼レンチャン ================= */
 const STREAK_NAMES={normal:'通常モード',hard:'ハードモード'};
 let streak=null,streakClears=store.get('kt.streakClears',{})||{};
@@ -3917,10 +4084,10 @@ function renderCharPicker(){
 /* ================= 演奏 ================= */
 let G=null,D=null,onlineRun=null,rafId=0;const cv=$('#cv'),ctx=cv.getContext('2d');const view={W:0,H:0,dpr:1,L:null};
 function newStats(notes,chordNotes,course){return{notes,chordNotes,gu:10000/Math.max(1,notes*.75),badMul:BADMUL[course]||2,tokuryo:0,good:0,ok:0,bad:0,roll:0,rollDrum:0,combo:0,maxCombo:0,score:0,gauge:0,judged:0,chordJudged:0,offSum:0,offN:0,offs:[],chordHit:0,chordMiss:0,mismatch:0};}
-function newRun(chart,prac,match=null,streakRun=null){
+function newRun(chart,prac,match=null,streakRun=null,bot=false){
   const training=prac?.weakness?.round, replay=training?.targets;
   if(!match&&!chart.multiRow&&!replay)loadNoise(chart);
-  const ab=match?null:abFor(chart,prac,!streakRun&&S.auto);
+  const ab=match||bot?null:abFor(chart,prac,!streakRun&&S.auto);
   const source=replay||chart.targets;
   const includePickup=prac?.from<=0&&(!training||replay);
   const tsrc=prac?source.filter(t=>(includePickup||t.t>=prac.from)&&t.t<=prac.to):source;
@@ -3933,11 +4100,11 @@ function newRun(chart,prac,match=null,streakRun=null){
     target.noise=side==='left'||side==='right'?side:null;
   }
   return{chart,match,streak:streakRun,prac:prac||null,win:training?.win||(ab?{...baseWin,good:ab.fx.good}:baseWin),
-    targets:training||match?targets:applySeal(applyOpts(targets),ab?ab.fx.seal:0),hidden:!match&&!training&&!D&&!!S.opt.hidden,
+    targets:training||match||bot?targets:applySeal(applyOpts(targets),ab?ab.fx.seal:0),hidden:!match&&!bot&&!training&&!D&&!!S.opt.hidden,
     rolls:rsrc.map(r=>({...r,count:0,done:false})),cursor:0,st:Object.assign(newStats(nN,nC,chart.course),{ab}),
     base:Math.ceil(1000000/Math.max(1,chart.stats.notes)/10)*10,openChord:null,absorb:null,pop:null,flash:{},lanes:chart.stats.maxLanes,
     fx:{parts:[],rings:[],flyers:[],scorePops:[],banner:null,stamp:null,rollPop:0},disp:0,prevScore:0,kiaiAmt:0,lastCombo:0,comboAt:0,gaugeFlash:0,
-    endAt:prac?prac.to+1200:chart.length+1800,now:-3000,paused:false,finished:false,failed:false,auto:!match&&!streakRun&&!training&&S.auto,autoSide:0,synced:false};}
+    endAt:prac?prac.to+1200:chart.length+1800,now:-3000,paused:false,finished:false,failed:false,auto:bot||(!match&&!streakRun&&!training&&S.auto),autoSide:0,synced:false};}
 /* 演奏オプション（段位道場では使わない）。同時押しは列ごと入れ替えるので「ドン2・カッ2まで」は崩れない */
 function applyOpts(targets){if(D)return targets;const o=S.opt,p=o.rand===2?.5:o.rand===1?.25:0;if(!o.mirror&&!p)return targets;
   const flip=c=>c==='d'?'k':'d';
@@ -4108,6 +4275,7 @@ function expireTargets(t){
     if(t-tg.t>G.win.bad){judge(tg,'bad',null,'miss');G.cursor++;if(G.finished)break;continue;}break;}
 }
 function update(now){
+  if(G.trainee){playTraining(G,now);return;}
   if(G.auto)autoplay(now);
   // フレームが先に再開しても、届いていないタッチを待ってから失効させる。
   // 良・可・不可は引き続き押した時刻で判定する。
@@ -4218,7 +4386,7 @@ async function startDan(dan){if(dan.songs.some(c=>c&&Lib.excludedSets.has(c.set)
 async function danInterlude(){const chart=D.dan.songs[D.idx];G=null;D.interlude={t0:performance.now(),idx:D.idx,chart};startLoop();
   const p=getAudio(chart);await Promise.all([p.catch(()=>null),wait(2800)]);if(!D)return;D.interlude=null;await runSong(chart);}
 let songLoad=0;
-async function runSong(chart,prac,streakRun=null){
+async function runSong(chart,prac,streakRun=null,bot=false){
   if(Lib.excludedSets?.has(chart.set)?(!RestrictedSongs.visible||D||streakRun||prac?.weakness)
     :(isStoryLocked(chart.set)&&!storyAdmin()&&!D&&!streakRun))return;
   if(chart.course==='sealed'&&!chart.set.editorAudio&&isLocked(chart)){
@@ -4239,9 +4407,15 @@ async function runSong(chart,prac,streakRun=null){
   }
   if(ticket!==songLoad||$('#stage').hidden)return;
   resetTapDiagnostics();
-  G=newRun(chart,prac,null,streakRun);if(D){G.auto=D.auto;G.disp=D.st.score;G.lastCombo=D.st.combo;}
+  G=newRun(chart,prac,null,streakRun,bot);
+  if(bot){
+    const readiness=TaikoTraining.start(trainee,chart,Date.now());
+    G.trainee={events:TaikoTraining.plan(trainee,G,readiness),index:0};
+    saveTraining();
+  }
+  if(D){G.auto=D.auto;G.disp=D.st.score;G.lastCombo=D.st.combo;}
   layoutStage();
-  if(!isExcluded(chart.set)&&!prac&&!D&&!streakRun){
+  if(!bot&&!isExcluded(chart.set)&&!prac&&!D&&!streakRun){
     const pot=calcPotential();
     const routes=G.auto?[]:chart.set.charts.filter(c=>c.sealedSource===chart&&!isSealedUnlocked(c)&&pot>=SealedRoute.minPotentialOf(c.sealedRoute));
     if(routes.length){
@@ -4332,6 +4506,7 @@ function finishSealedRun(run){
   $('#result').hidden=false;UI.resultAt=performance.now();
 }
 function finishSong(){if(!G||G.finished)return;G.finished=true;if(G.sealLife===0)stopSong();else fadeMusic(G.streak ? .35 : .8);
+  if(G.trainee){finishTraining(G);return;}
   if(G.sealLife!=null){finishSealedRun(G);return;}
   if(G.streak){finishStreakSong(G);return;}
   if(G.match){taikoOnline.finish();return;}
@@ -4355,8 +4530,8 @@ function pauseGame(){if(!G||G.match||G.paused||G.finished||!AC)return;G.paused=t
   AC.suspend();
   const pb=$('#pauseBtns');pb.innerHTML='';
   pb.append(el('button',{class:'btn primary',onclick:resumeGame},'続ける'));
-  if(!D&&!G.streak&&G.sealLife==null)pb.append(el('button',{class:'btn',onclick:()=>{const c=G.chart,pr=G.prac;$('#pause').hidden=true;AC.resume();stopSong();runSong(c,pr);}},G.prac?'区間のはじめから':'はじめから'));
-  pb.append(el('button',{class:'btn ghost',onclick:()=>{AC.resume();closeStage();}},D?'段位をやめる':G.streak?'鬼レンチャンをやめる':'曲選択へ戻る'));
+  if(!D&&!G.trainee&&!G.streak&&G.sealLife==null)pb.append(el('button',{class:'btn',onclick:()=>{const c=G.chart,pr=G.prac;$('#pause').hidden=true;AC.resume();stopSong();runSong(c,pr);}},G.prac?'区間のはじめから':'はじめから'));
+  pb.append(el('button',{class:'btn ghost',onclick:()=>{AC.resume();closeStage();}},D?'段位をやめる':G.trainee?'育成へ戻る':G.streak?'鬼レンチャンをやめる':'曲選択へ戻る'));
   if(DBG)pb.append(el('button',{class:'btn small',onclick:saveTapTrace},'入力ログを保存'));
   $('#pause').hidden=false;}
 function resumeGame(){if(!G||!G.paused)return;$('#pause').hidden=true;const run=G;let done=false;
@@ -5092,7 +5267,7 @@ function draw(now){const c=ctx,W=view.W,H=view.H,L=view.L,g=G;if(!L)return;const
   const countBottom=countTop+view.countH;
   const mismatch=g.pop?.why==='mismatch'&&pn-g.pop.t<900;
   const practice=g.prac?.weakness?weaknessRoundLabel(g.prac.weakness):g.prac?`練習 ×${g.prac.rate} ${fmtTime(g.prac.from)}〜${fmtTime(g.prac.to)}${g.prac.loop?`（${g.prac.n||1}回目）`:''}`:'';
-  const tags=[mismatch?'押した数・色が違います':'',practice,g.auto?'オート演奏':'',g.prac?.weakness?'':optLabel(),S.speed!==1?`×${S.speed.toFixed(1)}`:''].filter(Boolean).join('　');
+  const tags=[mismatch?'押した数・色が違います':'',practice,g.trainee?'AI演奏':g.auto?'オート演奏':'',g.prac?.weakness?'':optLabel(),S.speed!==1?`×${S.speed.toFixed(1)}`:''].filter(Boolean).join('　');
   let danTop=countBottom+5;
   if(tags){
     c.save();c.font=`700 12px ${FB}`;c.fillStyle=mismatch?'#ffd1c9':'#f2ecdc';c.strokeStyle='#21182e';c.lineWidth=4;c.lineJoin='round';
@@ -5311,7 +5486,7 @@ function drawArcadeHud(now,pn){
   const progress=clamp(now/Math.max(1,g.chart.length),0,1);
   c.fillStyle='#5e1740';c.fillRect(0,0,W,5);
   c.fillStyle='#ffd75f';c.fillRect(0,0,W*progress,5);
-  const label=g.streak?'鬼レンチャン '+(g.streak.cleared.length+1)+' / '+g.streak.stages.length:
+  const label=g.trainee?'AI演奏':g.streak?'鬼レンチャン '+(g.streak.cleared.length+1)+' / '+g.streak.stages.length:
     g.sealLife!=null?sealedHudLabel(pn):g.chart.multiRow?'全難易度同時':C.jp+' '+levelText(g.chart);
   c.font=`800 13px ${FB}`;
   const badgeWidth=c.measureText(label).width+16;
@@ -5480,7 +5655,7 @@ $('#title').addEventListener('click',dismissTitle);
 
 /* ================= バックアップ ================= */
 function backupData(){return JSON.stringify({app:'kasane-taiko',v:1,at:new Date().toISOString(),best:Lib.best,danBest:Lib.danBest,unlocks:Lib.unlocks,fav:Lib.fav,played:Lib.played,
-  streakClears,settings:S,ui:{sort:UI.sort,filt:UI.filt},chartsCsv:Lib.chartsCsv,danCsv:Lib.danCsv,chartsCsvName:Lib.chartsCsvName,danCsvName:Lib.danCsvName});}
+  streakClears,training:trainee,settings:S,ui:{sort:UI.sort,filt:UI.filt},chartsCsv:Lib.chartsCsv,danCsv:Lib.danCsv,chartsCsvName:Lib.chartsCsvName,danCsvName:Lib.danCsvName});}
 let bkPending=null;
 $('#bkExport').addEventListener('click',()=>{$('#bkText').value=backupData();$('#bkCopy').hidden=false;toast('書き出しました。コピーして保存してください');});
 $('#bkCopy').addEventListener('click',()=>{const t=$('#bkText');navigator.clipboard.writeText(t.value).then(()=>toast('コピーしました'),()=>{t.focus();t.select();toast('選択しました。Ctrl+C でコピーしてください');});});
@@ -5493,6 +5668,7 @@ $('#bkYes').addEventListener('click',()=>{const d=bkPending;if(!d)return;bkPendi
     streakClears={normal:d.streakClears.normal===true,hard:d.streakClears.hard===true};
     store.set('kt.streakClears',streakClears);
   }
+  if(d.training&&typeof d.training==='object'){trainee=TaikoTraining.restore(d.training);saveTraining();}
   if(d.settings){Object.assign(S,d.settings);S.opt=Object.assign({mirror:false,rand:0,hidden:false},S.opt||{});saveS();applyGains();}
   if(d.ui){UI.sort=d.ui.sort||'added';UI.filt=d.ui.filt||'all';saveUIPrefs();}
   for(const k of['chartsCsv','danCsv','chartsCsvName','danCsvName'])if(typeof d[k]==='string'){Lib[k]=d[k];store.set('kt.'+k,d[k]);}
@@ -5916,7 +6092,7 @@ window.addEventListener('keydown',e=>{
     else if(e.key==='Escape'||ki===0||ki===3){e.preventDefault();$('#resultCard [data-result-back]')?.click();}return;}
   if(UI.binding!=null){e.preventDefault();if(e.code!=='Escape')bindKey(UI.binding,e.code);UI.binding=null;renderSettings();renderDetail();return;}
   if(!$('#stage').hidden){
-    if(e.code==='Escape'){e.preventDefault();if(onlineRun)return;if(G&&G.paused)resumeGame();else if(G&&!G.finished)pauseGame();else if((G&&G.prac)||(!G&&!D))closeStage();return;}
+    if(e.code==='Escape'){e.preventDefault();if(onlineRun)return;if(G&&G.paused)resumeGame();else if(G&&!G.finished)pauseGame();else if((G&&(G.prac||G.trainee))||(!G&&!D))closeStage();return;}
     const i=S.keys.indexOf(e.code);if(i>=0){e.preventDefault();if(e.repeat)return;if(G&&!G.paused&&!G.auto)press(ROLES[i],songTime(inputTime(e)));}
     return;}
   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;

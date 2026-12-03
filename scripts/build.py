@@ -230,7 +230,7 @@ def build(output):
     output.mkdir(parents=True, exist_ok=True)
     for name in ['index.html', 'tap-test.html', 'difficulty.js', 'weakness.js', 'editor.js', 'editor.css', 'editor-tempo.js', 'beatmap.js',
                  'multiplayer-rules.js', 'multiplayer-peer.js', 'multiplayer-client.js', 'oni-streak.js', 'sealed-route.js', 'restricted-songs.js',
-                 'dan-dojo.js', 'story.js']:
+                 'dan-dojo.js', 'story.js', 'training.js']:
         shutil.copy2(ROOT / name, output / name)
     shutil.copytree(ROOT / 'vendor', output / 'vendor', dirs_exist_ok=True)
     assets = output / 'content'
