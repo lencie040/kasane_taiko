@@ -15,6 +15,8 @@ test('roll seals are stored from the roll start and read back as song times',()=
   ]);
   assert.deepEqual(writeRollSeals({...roll,seals}),[[0,500,'up'],[500,900,'down'],[1200,1800,'down'],[1900,2000,'up']]);
   assert.deepEqual(readRollSeals({type:'balloon',t:0,end:500},[[0,100,'up']]),[]);
+  // 書き出し後に連打の長さが数ms変わっても、端まで届く封印は端まで扱う。
+  assert.deepEqual(readRollSeals({type:'roll',t:0,end:1003},[[3,1000,'down']]),[{from:0,to:1003,side:'down'}]);
 });
 
 test('an upper seal counts only don and a lower seal counts only ka',()=>{

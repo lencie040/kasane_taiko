@@ -1469,7 +1469,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <div id="drop" hidden>.ktz をここにドロップ</div>
 
 <script src="content/fonts/murecho-glyphs.js"></script>
-<script src="beatmap.js?v=roll-seal-both"></script>
+<script src="beatmap.js?v=roll-seal-edge"></script>
 <script src="dan-dojo.js?v=1"></script>
 <script src="story.js?v=1"></script>
 <script src="difficulty.js?v=inserted-16ths"></script>
@@ -4890,8 +4890,8 @@ function rollSealSprite(roll,R,ppm,pn){
   const c=sprite.ctx,time=stamp*ROLL_SEAL_FRAME,X=t=>(t-roll.t)*ppm;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,sprite.canvas.width,sprite.canvas.height);c.setTransform(dpr,0,0,dpr,-left*dpr,half*dpr);
   for(const [list,side] of [[parts.top,'up'],[parts.bottom,'down']])
-    for(const [a,b] of list)paintRollSeal(c,X(a),X(b),0,R,side,a<=roll.t,b>=roll.end,time,a*2+(side==='up'?0:1));
-  for(const [a,b] of parts.seam)paintRollSeam(c,X(a),X(b),0,R,a<=roll.t,b>=roll.end,time,a);
+    for(const [a,b] of list)paintRollSeal(c,X(a),X(b),0,R,side,X(a)<=1,X(b)>=X(roll.end)-1,time,a*2+(side==='up'?0:1));
+  for(const [a,b] of parts.seam)paintRollSeam(c,X(a),X(b),0,R,X(a)<=1,X(b)>=X(roll.end)-1,time,a);
   return sprite;
 }
 const sealRandom=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};

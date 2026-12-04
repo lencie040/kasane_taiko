@@ -83,7 +83,10 @@ function readRollSeals(roll, value) {
     if(!Array.isArray(item))continue;
     const [a,b,side]=item;
     if((side!=='up'&&side!=='down'&&side!=='both')||!Number.isFinite(a)||!Number.isFinite(b))continue;
-    const from=Math.max(0,Math.min(a,b)),to=Math.min(length,Math.max(a,b));
+    // 譜面を書き直すと連打の長さが数ms変わることがあるので、端から5ms以内は端までとみなす。
+    let from=Math.max(0,Math.min(a,b)),to=Math.min(length,Math.max(a,b));
+    if(from<=5)from=0;
+    if(to>=length-5)to=length;
     if(to-from>=1)seals.push({from:roll.t+from,to:roll.t+to,side});
   }
   seals.sort((x,y)=>x.from-y.from);
