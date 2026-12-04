@@ -4855,7 +4855,7 @@ function drawRoll(c,x1,x2,y,R,roll,xOf){x2=Math.max(x1,x2);c.save();c.lineCap='r
   const base=xOf(roll.t),sprite=rollSealSprite(roll,R,(xOf(roll.t+1000)-base)/1000,performance.now());
   if(!sprite)return;
   // 始点が判定枠で止まって描かれる表示では、止まった位置より手前を切る。
-  c.save();c.beginPath();c.rect(x1>base+.5?x1:base-R*2,y-R*2,1e5,R*4);c.clip();
+  c.save();c.beginPath();c.rect(x1>base+.5?x1:base-R*3,y-R*3,1e5,R*6);c.clip();
   c.drawImage(sprite.canvas,base+sprite.left,y-sprite.half,sprite.w,sprite.h);c.restore();}
 // 連打の封印を、上半分・下半分ごとにつながった範囲へまとめる。
 // 上→両方→下のように続く封印は1つの模様として描き、片側だけの区間に通常側との境界を引く。
@@ -4872,13 +4872,15 @@ function rollSealParts(seals){
   return {top,bottom,seam};
 }
 // 封印の模様は画像に描いておき、約83ms（60fpsの5フレーム）ごとにだけ描き直す。
-const ROLL_SEAL_FRAME=1000/12;
+const ROLL_SEAL_FRAME=1000/12,ROLL_SEAL_SCALE=.5;
 function rollSealSprite(roll,R,ppm,pn){
   if(!(ppm>0)||!Number.isFinite(ppm))return null;
   let parts=roll.sealParts;
   if(parts?.seals!==roll.seals)parts=roll.sealParts={seals:roll.seals,...rollSealParts(roll.seals)};
-  const left=-R*1.6,w=(roll.end-roll.t)*ppm+R*3.2,h=R*3.2,half=h/2;
-  const dpr=Math.min(LOWFX()?1:Math.min(2,window.devicePixelRatio||1),8192/Math.max(1,w));
+  // 丸い端の縁の四角と発光まで入るよう、上下左右に余白を取る（足りないと端の描画が欠ける）。
+  const pad=R*2.4,left=-pad,w=(roll.end-roll.t)*ppm+pad*2,h=pad*2,half=pad;
+  // 連打の封印だけ画質を下げる（画面の半分の解像度で描いて引き伸ばす）。
+  const dpr=Math.min(ROLL_SEAL_SCALE,8192/Math.max(1,w));
   const key=[Math.round(R*4),Math.round(w),dpr.toFixed(3),roll.t,roll.end,Math.round(ppm*1e5)].join('|'),stamp=REDUCED?0:Math.floor(pn/ROLL_SEAL_FRAME);
   let sprite=roll.sealSprite;
   if(sprite?.key===key&&sprite.stamp===stamp&&sprite.parts===parts)return sprite;
