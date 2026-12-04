@@ -117,6 +117,7 @@ function createKasaneEditor(game) {
         <button id="edUndo" class="btn small">元に戻す</button><button id="edRedo" class="btn small">やり直す</button>
         <button id="edDelete" class="btn small">選択を削除</button>
         <label>封印する側<select id="edSeal"><option value="left">左手</option><option value="right">右手</option><option value="">解除</option></select></label>
+        <label>連打の封印<select id="edRollSeal"><option value="up">上（ドンだけ有効）</option><option value="down">下（カッだけ有効）</option><option value="">解除</option></select></label>
         <span id="edToolHelp"></span>
       </div>
       <canvas id="edTimeline" tabindex="0" aria-label="波形と4段の譜面タイムライン"></canvas>
@@ -231,7 +232,7 @@ function createKasaneEditor(game) {
   function selectTool(value) {
     tool=value;pending=null;
     for(const button of field('Tools').children)button.setAttribute('aria-pressed',String(button.dataset.tool===value));
-    field('ToolHelp').textContent=value==='select'?'クリックで選択、ドラッグで移動。':value==='seal'?'封印する音符をクリック。':
+    field('ToolHelp').textContent=value==='select'?'クリックで選択、ドラッグで移動。':value==='seal'?'封印する音符をクリック。連打は封印したい範囲を横にドラッグ（クリックで連打全体、封印済みの範囲をクリックで解除）。':
       /roll|balloon/i.test(value)?'始点と終点をクリック、または横にドラッグ。':value==='erase'?'消したい音符をクリック。':'目盛りをクリックして配置。同じ時刻の別段に置くと重ねノーツになります。';
     draw();
   }
@@ -297,8 +298,32 @@ function createKasaneEditor(game) {
     if(commit([...draft.objects,o])){selection=new Set([o.id]);refreshSelection();draw();}
   }
   const durationTool = () => /roll|balloon/i.test(tool);
+  // 連打の封印範囲は連打の始点からのミリ秒で持つ。伸び縮みしても範囲は連打の中だけ使う。
+  const rollSeals = o => (o.seals||[]).map(seal=>({...seal,from:Math.max(0,seal.from),to:Math.min(o.end-o.t,seal.to)})).filter(seal=>seal.to-seal.from>=1);
+  function cutSeals(seals,from,to) {
+    return seals.flatMap(seal=>seal.to<=from||seal.from>=to?[seal]:[
+      ...(seal.from<from?[{...seal,to:from}]:[]),...(seal.to>to?[{...seal,from:to}]:[])]);
+  }
+  // ドラッグした範囲を封印する。クリックだけなら、封印済みの範囲は解除し、それ以外は連打全体を封印する。
+  function updateRollSeal(o,a,b,dragged) {
+    const length=o.end-o.t,side=field('RollSeal').value;
+    let seals=rollSeals(o),from=Math.max(0,Math.min(a,b)-o.t),to=Math.min(length,Math.max(a,b)-o.t);
+    if(!dragged){
+      const hit=seals.find(seal=>from>=seal.from&&from<=seal.to);
+      if(hit){from=hit.from;to=hit.to;}else{from=0;to=length;}
+      seals=cutSeals(seals,from,to);
+      if(!hit&&side)seals.push({from,to,side});
+    }else{
+      if(to-from<1){say('封印する範囲を連打の中で横にドラッグしてください。',true);return;}
+      seals=cutSeals(seals,from,to);
+      if(side)seals.push({from,to,side});
+    }
+    seals.sort((x,y)=>x.from-y.from);
+    commit(draft.objects.map(n=>n===o?{...n,seals}:n));
+  }
   function updateSeal(o) {
-    if(o?.type!=='note'){say('封印するドンかカッを選んでください。',true);return;}
+    if(o?.type==='balloon'){say('風船は封印できません。連打を選んでください。',true);return;}
+    if(o?.type!=='note'){say('封印するドンかカッ、または連打を選んでください。',true);return;}
     const choice=field('Seal').value;
     const seal=o.seal===choice?'':choice;
     commit(draft.objects.map(n=>n===o?{...n,seal}:n));
@@ -306,7 +331,7 @@ function createKasaneEditor(game) {
   function refreshSelection() {
     const selected=draft.objects.filter(o=>selection.has(o.id));
     const one=selected[0];
-    field('Selection').textContent=selected.length===1?`選択中  ${clock(one.t)} ・ ${one.lane+1}段目${one.end!=null?` ・ ${Math.round(one.end-one.t)} ms`:''}${one.seal?` ・ ${one.seal==='left'?'左手':'右手'}封印`:''}`:
+    field('Selection').textContent=selected.length===1?`選択中  ${clock(one.t)} ・ ${one.lane+1}段目${one.end!=null?` ・ ${Math.round(one.end-one.t)} ms`:''}${one.seal?` ・ ${one.seal==='left'?'左手':'右手'}封印`:''}${one.type==='roll'&&rollSeals(one).length?` ・ 封印 ${rollSeals(one).map(seal=>`${Math.round(seal.from)}〜${Math.round(seal.to)} ms ${seal.side==='up'?'上':'下'}`).join('、')}`:''}`:
       selected.length?`${selected.length}個を選択中`:`${draft.objects.length}個のオブジェクト`;
     field('Delete').disabled=!selected.length;
   }
@@ -499,6 +524,18 @@ function createKasaneEditor(game) {
       }
       ctx.fillStyle=o.type==='roll'?'#f5b84b':o.type==='balloon'?'#d88bf0':o.color==='d'?'#fc7264':'#50cbee';
       ctx.fill();ctx.strokeStyle=selected?'#fff491':'#fff2e5';ctx.lineWidth=selected?3:1.6;ctx.stroke();
+      if(o.type==='roll'){
+        for(const seal of rollSeals(o)){
+          const a=toX(o.t+seal.from),b=toX(o.t+seal.to),up=seal.side==='up',h=r-1;
+          ctx.fillStyle='#34152d';ctx.fillRect(a,up?y-h:y,b-a,h);
+          ctx.fillStyle=up?'#fc7264':'#50cbee';ctx.fillRect(a,up?y:y-h,b-a,h);
+          ctx.fillStyle='#ff94bd';ctx.fillRect(a,y-h,1.5,h*2);ctx.fillRect(b-1.5,y-h,1.5,h*2);
+        }
+        if(gesture?.rollSeal===o){
+          const a=toX(Math.min(gesture.from,gesture.to)),b=toX(Math.max(gesture.from,gesture.to));
+          ctx.strokeStyle='#ff94bd';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.strokeRect(a,y-r-3,Math.max(2,b-a),r*2+6);ctx.setLineDash([]);
+        }
+      }
       if(o.seal){
         ctx.beginPath();const a=o.seal==='left'?Math.PI/2:-Math.PI/2;
         ctx.arc(x,y,r-.5,a,a+Math.PI);ctx.closePath();
@@ -538,6 +575,10 @@ function createKasaneEditor(game) {
     if(playing)pause();
     const t=snap(co.time,e.altKey),o=objectAt(co);
     cursor=t;
+    if(tool==='seal'&&o?.type==='roll'){
+      const time=Math.min(o.end,Math.max(o.t,snap(co.time,e.altKey)));
+      gesture={id:e.pointerId,co,rollSeal:o,from:time,to:time};canvas.setPointerCapture(e.pointerId);draw();return;
+    }
     if(tool==='seal'){updateSeal(o);draw();return;}
     if(tool==='erase'){if(o)remove(new Set([o.id]));draw();return;}
     if(tool==='select'){
@@ -559,6 +600,10 @@ function createKasaneEditor(game) {
   });
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerId!==gesture?.id||gesture.duration)return;
+    if(gesture.rollSeal){
+      const o=gesture.rollSeal,co=coordinate(e);
+      gesture.to=Math.min(o.end,Math.max(o.t,snap(co.time,e.altKey)));gesture.dragged||=Math.abs(co.x-gesture.co.x)>=6;draw();return;
+    }
     const co=coordinate(e),anchor=gesture.anchor;
     if(!gesture.moving&&Math.hypot(co.x-gesture.co.x,co.y-gesture.co.y)<5)return;
     const shift=gesture.edge?0:snap(anchor.t+co.time-gesture.co.time,e.altKey)-anchor.t;
@@ -575,7 +620,8 @@ function createKasaneEditor(game) {
   canvas.addEventListener('pointerup',e=>{
     if(e.pointerId!==gesture?.id)return;
     const item=gesture;gesture=null;
-    if(item.duration){
+    if(item.rollSeal)updateRollSeal(item.rollSeal,item.from,item.to,item.dragged);
+    else if(item.duration){
       const co=coordinate(e),t=snap(co.time,e.altKey);
       if(Math.abs(item.co.x-co.x)>=6){pending=null;placeDuration(item.t,t,item.co.lane);}
       else if(pending==null)pending={time:item.t,lane:item.co.lane};
@@ -728,7 +774,8 @@ function createKasaneEditor(game) {
       const notes=target.type==='single'?[target]:target.notes;
       notes.forEach((o,lane)=>objects.push({type:'note',t:target.t,lane,color:o.color,big:o.big,seal:o.noise||''}));
     }
-    for(const o of chart.rolls)objects.push({type:o.type,t:o.t,end:o.end,lane:0,big:!!o.big});
+    for(const o of chart.rolls)objects.push({type:o.type,t:o.t,end:o.end,lane:0,big:!!o.big,
+      ...(o.seals?.length?{seals:o.seals.map(seal=>({from:seal.from-o.t,to:seal.to-o.t,side:seal.side}))}:{})});
     return objects;
   }
   function fromChart(chart,text,newDifficulty) {
@@ -1112,6 +1159,12 @@ function createKasaneEditor(game) {
       const notes=stacks.get(t.t)||[];
       const sides=game.readSealedSides(t,notes.map(o=>o.seal));
       if(sides.some(Boolean))noise[game.noiseId(t,i)]=sides;
+    });
+    const rolls=draft.objects.filter(o=>o.type==='roll');
+    chart.rolls.forEach((roll,i)=>{
+      const o=roll.type==='roll'&&rolls.reduce((best,o)=>Math.abs(o.t-roll.t)<=1&&(!best||Math.abs(o.t-roll.t)<Math.abs(best.t-roll.t))?o:best,null);
+      const seals=o?rollSeals(o).map(seal=>[Math.round(seal.from),Math.round(seal.to),seal.side]):[];
+      if(game.readRollSeals(roll,seals).length)noise[game.rollNoiseId(roll,i)]=seals;
     });
     chart.archiveNoise=noise;
     chart.course=draft.meta.course==='sealed'?'sealed':chart.stats.chords?'kasane':draft.meta.course;

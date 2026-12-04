@@ -1,7 +1,7 @@
 const RestrictedSongs = require('../restricted-songs.js');
 const {mkdirSync, readFileSync, writeFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {COURSE_ALIAS, norm, parseOsu, guessCourse, readSealedSides} = require('../beatmap');
+const {COURSE_ALIAS, norm, parseOsu, guessCourse, readSealedSides, rollNoiseId, readRollSeals} = require('../beatmap');
 const {estimateKasaneDifficulty,chartRadarScores,validManualLevel} = require('../difficulty');
 const SealedRoute = require('../sealed-route');
 const DanDojo = require('../dan-dojo.js');
@@ -39,6 +39,7 @@ function readCharts(pack){
       return readSealedSides(target,entry.noise?.[id]);
     };
     chart.seals = chart.targets.map(sealAt);
+    chart.rolls.forEach((roll,i)=>{roll.seals=readRollSeals(roll,entry.noise?.[rollNoiseId(roll,i)]);});
     chart.rating = estimateKasaneDifficulty(chart,chart.course,(_,i)=>chart.seals[i]);
     chart.manualLevel = validManualLevel(chart.course,entry.manualLevel);
     chart.level = chart.manualLevel ?? chart.rating.level;
@@ -67,7 +68,8 @@ function databaseChart(chart){
     ...(manualLevel===undefined?{}:{estimatedLevel:rating.level}),
     notes:stats.notes,don,ka,big,chords:stats.chords,maxLanes:stats.maxLanes,
     rolls:rolls.filter(r=>r.type==='roll').length,balloons:rolls.filter(r=>r.type==='balloon').length,
-    sealedNotes:seals.reduce((total,sides)=>total+sides.filter(Boolean).length,0),route,
+    sealedNotes:seals.reduce((total,sides)=>total+sides.filter(Boolean).length,0),
+    sealedRolls:rolls.filter(roll=>roll.seals?.length).length,route,
     radar:chartRadarScores(rating)};
 }
 
@@ -75,7 +77,7 @@ function matchChart(chart,pack){
   const {uid,course,length,firstT,level,targets,rolls,seals} = chart;
   return {uid,title:pack.song.title,path:pack.path,hash:pack.hash,course,level,length,firstT,
     targets:targets.map(({t,type,color,big},i)=>({t,type,color,big,noise:seals[i][0]??null})),
-    rolls:rolls.map(({t,end,big,hits})=>({t,end,big,hits}))};
+    rolls:rolls.map(({t,end,big,hits,seals})=>({t,end,big,hits,...(seals?.length?{seals}:{})}))};
 }
 
 const {packs,folders,characters} = JSON.parse(readFileSync(0,'utf8'));

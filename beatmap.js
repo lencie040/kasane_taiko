@@ -72,4 +72,40 @@ function readSealedSides(target, sides) {
   });
 }
 
-if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse, segAt, readSealedSides, canSealNote };
+// 連打の封印。範囲は連打の始点からのミリ秒で保存し、読み込むと曲中の時刻にする。
+// 上を封印するとドンだけ、下を封印するとカッだけが連打数に入る。
+function rollNoiseId(roll, i) { return 'roll:'+i+':'+Math.round(roll.t); }
+
+function readRollSeals(roll, value) {
+  if(roll.type!=='roll'||!Array.isArray(value))return [];
+  const length=roll.end-roll.t,seals=[];
+  for(const item of value){
+    if(!Array.isArray(item))continue;
+    const [a,b,side]=item;
+    if((side!=='up'&&side!=='down')||!Number.isFinite(a)||!Number.isFinite(b))continue;
+    const from=Math.max(0,Math.min(a,b)),to=Math.min(length,Math.max(a,b));
+    if(to-from>=1)seals.push({from:roll.t+from,to:roll.t+to,side});
+  }
+  seals.sort((x,y)=>x.from-y.from);
+  // 重なった範囲は後ろ側を削る。
+  const out=[];
+  for(const seal of seals){
+    const last=out[out.length-1],from=last?Math.max(seal.from,last.to):seal.from;
+    if(seal.to-from>=1)out.push({...seal,from});
+  }
+  return out;
+}
+
+function writeRollSeals(roll) {
+  return (roll.seals||[]).map(s=>[Math.round(s.from-roll.t),Math.round(s.to-roll.t),s.side]);
+}
+
+function rollSealAt(roll, t) {
+  for(const seal of roll.seals||[])if(t>=seal.from&&t<=seal.to)return seal.side;
+  return null;
+}
+
+function rollColorAllowed(side, color) { return !side||(side==='up'?color==='d':color==='k'); }
+
+if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse, segAt, readSealedSides, canSealNote,
+  rollNoiseId, readRollSeals, writeRollSeals, rollSealAt, rollColorAllowed };

@@ -1469,12 +1469,12 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <div id="drop" hidden>.ktz をここにドロップ</div>
 
 <script src="content/fonts/murecho-glyphs.js"></script>
-<script src="beatmap.js?v=triple-seal"></script>
+<script src="beatmap.js?v=roll-seal"></script>
 <script src="dan-dojo.js?v=1"></script>
 <script src="story.js?v=1"></script>
 <script src="difficulty.js?v=inserted-16ths"></script>
 <script src="restricted-songs.js?v=admin"></script>
-<script src="multiplayer-rules.js?v=solo-touch-oldest-color"></script>
+<script src="multiplayer-rules.js?v=roll-seal"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="multiplayer-peer.js?v=opponent-lane"></script>
 <script src="match-config.js"></script>
@@ -1483,8 +1483,8 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="training.js?v=1"></script>
 <script src="weakness.js?v=context"></script>
 <script src="editor-tempo.js"></script>
-<script src="sealed-route.js?v=sealed-potential"></script>
-<script src="editor.js?v=scroll-speed"></script>
+<script src="sealed-route.js?v=roll-seal"></script>
+<script src="editor.js?v=roll-seal"></script>
 <script>
 'use strict';
 /* ================= 定数 ================= */
@@ -3392,7 +3392,8 @@ function chartRadar(chart){
 function noiseData(c){return store.get(noiseKey(c),c.archiveNoise??{});}
 function hasSealedNotes(c){
   const data=noiseData(c);
-  return c.targets.some((target,i)=>readSealedSides(target,data?.[noiseId(target,i)]).some(Boolean));
+  return c.targets.some((target,i)=>readSealedSides(target,data?.[noiseId(target,i)]).some(Boolean))||
+    c.rolls.some((roll,i)=>readRollSeals(roll,data?.[rollNoiseId(roll,i)]).length>0);
 }
 function sealBadge(c){return el('span',{class:'seal-badge','data-seal-chart':c.uid,hidden:!hasSealedNotes(c),title:'封印ノーツ搭載譜面','aria-label':'封印ノーツ搭載譜面'},'封印');}
 function noiseKey(c){return 'kasane-red-noise-v1:'+c.uid;}
@@ -3409,6 +3410,7 @@ function loadNoise(c){
     const notes=target.type==='single'?[target]:target.notes;
     notes.forEach((note,j)=>{note.noise=sides[j];});
   });
+  c.rolls.forEach((roll,i)=>{roll.seals=readRollSeals(roll,data?.[rollNoiseId(roll,i)]);});
 }
 function saveNoise(c){
   const data={};
@@ -3417,6 +3419,7 @@ function saveNoise(c){
     const sides=readSealedSides(t,notes.map(n=>n.noise));
     if(sides.some(Boolean))data[noiseId(t,i)]=sides;
   });
+  c.rolls.forEach((roll,i)=>{if(roll.seals?.length)data[rollNoiseId(roll,i)]=writeRollSeals(roll);});
   try{localStorage.setItem(noiseKey(c),JSON.stringify(data));}
   catch(e){toast('保存できません。ブラウザの保存容量・設定を確認してください','err');return false;}
   resolveAll();refreshAll();return true;
@@ -3701,9 +3704,10 @@ function playTraining(run,now){
     const event=bot.events[bot.index++];
     if(event.roll){
       if(!event.roll.done){
-        run.flash[bot.index%2?'donL':'donR']=performance.now();
-        playSE('don');
-        rollHit(event.roll,'d',event.time);
+        const color=rollColorFor(event.roll,event.time);
+        run.flash[(color==='d'?'don':'ka')+(bot.index%2?'L':'R')]=performance.now();
+        playSE(color==='d'?'don':'ka');
+        rollHit(event.roll,color,event.time);
       }
       continue;
     }
@@ -4099,9 +4103,10 @@ function newRun(chart,prac,match=null,streakRun=null,bot=false){
     const side=chart.archiveNoise?.[noiseId(target,i)]?.[0];
     target.noise=side==='left'||side==='right'?side:null;
   }
+  const rolls=rsrc.map((r,i)=>({...r,count:0,done:false,...(match?{seals:readRollSeals(r,chart.archiveNoise?.[rollNoiseId(r,i)])}:{})}));
   return{chart,match,streak:streakRun,prac:prac||null,win:training?.win||(ab?{...baseWin,good:ab.fx.good}:baseWin),
     targets:training||match||bot?targets:applySeal(applyOpts(targets),ab?ab.fx.seal:0),hidden:!match&&!bot&&!training&&!D&&!!S.opt.hidden,
-    rolls:rsrc.map(r=>({...r,count:0,done:false})),cursor:0,st:Object.assign(newStats(nN,nC,chart.course),{ab}),
+    rolls,cursor:0,st:Object.assign(newStats(nN,nC,chart.course),{ab}),
     base:Math.ceil(1000000/Math.max(1,chart.stats.notes)/10)*10,openChord:null,absorb:null,pop:null,flash:{},lanes:chart.stats.maxLanes,
     fx:{parts:[],rings:[],flyers:[],scorePops:[],banner:null,stamp:null,rollPop:0},disp:0,prevScore:0,kiaiAmt:0,lastCombo:0,comboAt:0,gaugeFlash:0,
     endAt:prac?prac.to+1200:chart.length+1800,now:-3000,paused:false,finished:false,failed:false,auto:bot||(!match&&!streakRun&&!training&&S.auto),autoSide:0,synced:false};}
@@ -4167,7 +4172,13 @@ function judge(tg,kind,off,why){
   if(G.streak&&!OniStreak.canClear(G.st,CLEAR[G.chart.course]))finishSong();}
 function rollHit(r,color,t=G.now){
   if(r.type==='balloon'){if(color!=='d')return;r.count++;addRoll(300);fxRoll(r);if(r.count>=r.hits){r.done=true;r.popped=true;addRoll(5000,true);playSE('pop');fxRoll(r,true);}}
-  else{if(r.first==null)r.first=t;r.count++;r.last=t;addRoll(Math.floor((r.big?200:100)*(G.st.ab?G.st.ab.fx.roll:1)),false,true);fxRoll(r);}}
+  else{const side=rollSealAt(r,t),allowed=rollColorAllowed(side,color);
+    // 封印側を叩いた連打は数えない。封印ハードモードでは封印した連打の成否でライフが増減する。
+    if(side&&G.sealLife!=null){G.sealLife=SealedRoute.rollLife(G.sealLife,allowed);if(G.sealLife===0){finishSong();return;}}
+    if(!allowed){if(DBG)dbg.bad.rollNoise++;return;}
+    if(r.first==null)r.first=t;r.count++;r.last=t;addRoll(Math.floor((r.big?200:100)*(G.st.ab?G.st.ab.fx.roll:1)),false,true);fxRoll(r);}}
+// オートや練習相手が封印された連打で叩く色。
+function rollColorFor(roll,t){return rollSealAt(roll,t)==='down'?'k':'d';}
 function addRoll(pts,bonus,drum){for(const st of D?[G.st,D.st]:[G.st]){if(!bonus)st.roll++;if(drum)st.rollDrum++;st.score+=pts;}if(D)checkDanFail();}
 function activeRoll(t){for(const r of G.rolls)if(!r.done&&t>=r.t&&t<=r.end)return r;return null;}
 function nextTargetAfter(tg){const T=G.targets;const i=T.indexOf(tg);for(let j=i+1;j<T.length;j++)if(T[j].t>tg.t)return T[j];return null;}
@@ -4258,7 +4269,7 @@ function autoplayRows(now){const T=G.targets,played={};
     G.flash[role]=performance.now();if(!played[tg.color]){played[tg.color]=1;playSE(tg.color==='d'?'don':'ka');}
     judge(tg,'good',0);}
   for(const r of G.rolls){if(r.done||now<r.t||now>r.end)continue;
-    if(autoRollDue(r,now)){G.autoSide^=1;const role=G.autoSide?'donL':'donR';G.flash[role]=performance.now();rollHit(r,'d');}}}
+    if(autoRollDue(r,now)){G.autoSide^=1;const color=rollColorFor(r,now),role=(color==='d'?'don':'ka')+(G.autoSide?'L':'R');G.flash[role]=performance.now();rollHit(r,color);}}}
 function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.targets;
   for(let i=G.cursor;i<T.length;i++){const tg=T[i];if(tg.t>now)break;if(tg.judged||tg.autoDone)continue;tg.autoDone=true;
     if(tg.type==='chord'&&tg.notes.some(n=>n.noise)){fallingRoles(tg,0).forEach(role=>press(role,tg.t,true));}
@@ -4268,7 +4279,7 @@ function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.
       if(tg.big)press(tg.color==='d'?(s?'donR':'donL'):(s?'kaR':'kaL'),tg.t+1,true);}}
   let nextT=Infinity;for(let i=G.cursor;i<T.length;i++)if(!T[i].judged){nextT=T[i].t;break;}
   for(const r of G.rolls){if(r.done||now<r.t||now>r.end)continue;if(nextT-now<G.win.bad+10)continue;
-    if(autoRollDue(r,now)){G.autoSide^=1;press(G.autoSide?'donL':'donR',now,true);}}}
+    if(autoRollDue(r,now)){G.autoSide^=1;press((rollColorFor(r,now)==='d'?'don':'ka')+(G.autoSide?'L':'R'),now,true);}}}
 function expireTargets(t){
   const T=G.targets;
   while(G.cursor<T.length){const tg=T[G.cursor];if(tg.judged){G.cursor++;continue;}if(tg===G.openChord)break;
@@ -4834,10 +4845,22 @@ function noteSprite(col,R){const key=col+'|'+Math.round(R*4);let s=spriteCache.g
   x.beginPath();x.ellipse(cx-R*.14,cy-R*.42,R*.46,R*.19,-.22,0,TAU);x.fillStyle='rgba(255,255,255,.3)';x.fill();
   s={c:cc,pad};spriteCache.set(key,s);return s;}
 function drawNote(c,x,y,R,col,alpha){const s=noteSprite(col,R);if(alpha!=null&&alpha<1)c.globalAlpha=alpha;c.drawImage(s.c,x-s.pad,y-s.pad,s.pad*2,s.pad*2);if(alpha!=null&&alpha<1)c.globalAlpha=1;}
-function drawRoll(c,x1,x2,y,R){x2=Math.max(x1,x2);c.save();c.lineCap='round';
+function drawRoll(c,x1,x2,y,R,roll,xOf){x2=Math.max(x1,x2);c.save();c.lineCap='round';
   const line=(w,st)=>{c.beginPath();c.moveTo(x1,y);c.lineTo(x2,y);c.lineWidth=w;c.strokeStyle=st;c.stroke();};
   line(R*2.32,'#141019');line(R*2.1,'#f6f0e0');const g=c.createLinearGradient(0,y-R,0,y+R);g.addColorStop(0,'#ffe58a');g.addColorStop(1,'#d39d12');line(R*1.72,g);
+  if(roll?.seals?.length&&xOf)drawRollSeals(c,roll,x1,x2,y,R*.86,xOf);
   c.restore();drawNote(c,x1,y,R,'r');}
+// 封印した側の半分を暗くし、残りの半分を叩ける色（上の封印はドン、下の封印はカッ）にする。
+function drawRollSeals(c,roll,x1,x2,y,h,xOf){
+  for(const seal of roll.seals){
+    const a=Math.max(x1,Math.min(xOf(seal.from),xOf(seal.to))),b=Math.min(x2,Math.max(xOf(seal.from),xOf(seal.to)));
+    if(b<=a)continue;
+    const up=seal.side==='up';
+    c.fillStyle='#741834';c.fillRect(a,up?y-h:y,b-a,h);
+    c.fillStyle=up?'#f2603f':'#41b5d8';c.fillRect(a,up?y:y-h,b-a,h);
+    c.fillStyle='#ff94bd';c.fillRect(a,y-.75,b-a,1.5);c.fillRect(a,y-h,1.5,h*2);c.fillRect(b-1.5,y-h,1.5,h*2);
+  }
+}
 function drawStar(c,x,y,s){c.beginPath();for(let i=0;i<8;i++){const q=i%2?s*.38:s,a=i*Math.PI/4-Math.PI/2;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q);}c.closePath();c.fill();}
 function bgPattern(){if(bgPat)return bgPat;const t=document.createElement('canvas');t.width=64;t.height=32;const x=t.getContext('2d');x.fillStyle='#0c1024';x.fillRect(0,0,64,32);
   const fan=(cx,cy)=>{x.beginPath();x.arc(cx,cy,31,Math.PI,0);x.fillStyle='#0c1024';x.fill();for(const q of[30,23,16,9]){x.beginPath();x.arc(cx,cy,q,Math.PI,0);x.strokeStyle='rgba(242,236,220,.05)';x.lineWidth=1.4;x.stroke();}};
@@ -5142,6 +5165,12 @@ function drawFalling(now,pn){
     if(end<=y)continue;
     const balloon=roll.type==='balloon';
     band(balloon?1.04:.04,balloon?2.96:3.96,y,end,balloon?'#774577':'#635434');
+    // 封印した範囲は、叩けない色の列を暗くする（上の封印はカッの列、下の封印はドンの列）。
+    for(const seal of roll.seals||[]){
+      const y1=Math.max(y,position(seal.to,roll.speed)),y2=Math.min(end,position(seal.from,roll.speed));
+      if(y2<=y1)continue;
+      if(seal.side==='up'){band(.04,1,y1,y2,'#741834');band(3,3.96,y1,y2,'#741834');}else band(1,3,y1,y2,'#741834');
+    }
   }
   const targets=g.targets;
   // 遠近表示ではレーン上端より手前の移動量が圧縮される。
@@ -5236,7 +5265,7 @@ function draw(now){const c=ctx,W=view.W,H=view.H,L=view.L,g=G;if(!L)return;const
   // 連打・風船
   const y0=top+lh*.5,bigMul=N>1?1.18:1.42;
   for(let i=g.rolls.length-1;i>=0;i--){const ro=g.rolls[i];const x1=jx+(ro.t-now)*ro.speed*sp,x2=jx+(ro.end-now)*ro.speed*sp;if(x2<-r*3||x1>W+r*3)continue;const yro=top+lh*((ro.row??0)+.5);
-    if(ro.type==='roll')drawRoll(c,x1,x2,yro,ro.big?r*1.25:r);
+    if(ro.type==='roll')drawRoll(c,x1,x2,yro,ro.big?r*1.25:r,ro,time=>jx+(time-now)*ro.speed*sp);
     else{if(ro.popped||now>ro.end)continue;const active=now>=ro.t;const bx=active?jx:x1;const wob=active&&!REDUCED?1.15+.06*Math.sin(pn*.04):1;
       drawNote(c,bx,yro,r*wob,'b');c.fillStyle='#fff';c.font=`600 ${Math.round(r*.9)}px ${FN}`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.strokeStyle='#141019';
       const tx=String(ro.hits-ro.count);c.strokeText(tx,bx,yro+1);c.fillText(tx,bx,yro+1);c.textAlign='left';c.textBaseline='alphabetic';}}
@@ -5325,7 +5354,7 @@ function drawOpponentLane(top,songMs){
     if(now>roll.end)continue;
     const from=position(roll.t,roll.speed),to=position(roll.end,roll.speed);
     if(from>right+r||to<labelRight)continue;
-    if(roll.type==='roll')drawRoll(c,Math.max(x0,from),to,mid,roll.big?r*1.14:r*.85);
+    if(roll.type==='roll')drawRoll(c,Math.max(x0,from),to,mid,roll.big?r*1.14:r*.85,roll,time=>position(time,roll.speed));
     else if((progress.rolls[i]||0)<roll.hits)drawNote(c,Math.max(x0,from),mid,r,'b');
   }
   const end=visibleTargetEnd(g,start,now,(right-x0+r*2)/speed);
@@ -5826,7 +5855,7 @@ function resetTapDiagnostics(){
   dbg={native:0,domIgnored:0,touch:0,pointer:0,outsidePads:0,releases:0,cancels:0,sounds:0,duplicates:0,inputs:0,ignored:0,preRoll:0,noResponse:0,
     judgedNearby:0,outsideWindow:0,delivery:0,maxDelivery:0,hist:[],spikes:[],
     frameSum:0,frameCount:0,maxFrame:0,outside:[],clock:'–',soundState:'–',inputTimes:[],trace:[],
-    bad:{miss:0,timing:0,color:0,noise:0,mismatch:0}};
+    bad:{miss:0,timing:0,color:0,noise:0,mismatch:0,rollNoise:0}};
 }
 resetTapDiagnostics();
 function traceTap(event,details){
@@ -5928,7 +5957,7 @@ if(DBG){const box=el('div',{id:'dbgBox',style:'position:fixed;right:6px;top:6px;
     `タップ範囲外 ${dbg.outsidePads} / 指を離した数 ${dbg.releases} / 取消 ${dbg.cancels}`,
     `打音の再生予約 ${dbg.sounds} / 最後の打音時の音声 ${dbg.soundState}`,
     `入力先なし: 判定済みの付近 ${dbg.judgedNearby} / ノーツ範囲外 ${dbg.outsideWindow} / その他 ${dbg.noResponse}`,
-    `不可の内訳 期限切れ ${dbg.bad.miss} / タイミング ${dbg.bad.timing} / 色違い ${dbg.bad.color} / 封印 ${dbg.bad.noise} / 同時押し ${dbg.bad.mismatch}`,
+    `不可の内訳 期限切れ ${dbg.bad.miss} / タイミング ${dbg.bad.timing} / 色違い ${dbg.bad.color} / 封印 ${dbg.bad.noise} / 同時押し ${dbg.bad.mismatch} / 連打の封印 ${dbg.bad.rollNoise}`,
     `演奏外 ${dbg.ignored} / 開始前 ${dbg.preRoll} / 到着遅れ ${dbg.delivery}ms（最大 ${dbg.maxDelivery}ms）`,
     `フレーム 平均 ${avg}ms 最大 ${Math.round(dbg.maxFrame)}ms / 停止位置(長さ) ms ${dbg.spikes.join(' ')||'-'}`,
     `判定ズレ ms: ${dbg.hist.join(' ')||'-'} / 判定順 ${!G?.match&&S.oldestFirst?'古い順':'通常'}`,
@@ -6346,7 +6375,7 @@ const taikoOnline=createTaikoMultiplayer({
 });
 const chartEditor=createKasaneEditor({
   pane:$('#tab-editor'),charts:()=>Lib.charts.filter(c=>!isExcluded(c.set)),characters:()=>Lib.characters,courseInfo:COURSES,parseOsu,rateChart,sortCharts,levelText,norm,text:murechoText,
-  loadNoise,saveNoise,noiseId,canSealNote,readSealedSides,findFile,decodeText,demoOsu,nk,coverElement,
+  loadNoise,saveNoise,noiseId,canSealNote,readSealedSides,rollNoiseId,readRollSeals,findFile,decodeText,demoOsu,nk,coverElement,
   audio:()=>ensureAudio(),decodeAudio:decodeGameAudio,getAudio,hit:playSE,noiseData,sameVersion,effectiveFolders:()=>{const data=effectiveFolders();return {...data,folders:browseFolders(data)};},folderTrail,
   saveDraft:(draft)=>IDB.tx('readwrite',s=>s.put(draft,'editor-draft'),'repository'),
   readDraft:()=>IDB.tx('readonly',s=>s.get('editor-draft'),'repository'),
