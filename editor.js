@@ -17,7 +17,7 @@ function createKasaneEditor(game) {
   });
   let draft = newDraft(), original = null, buffer = null, wave = null, audioJob = 0, sourceAudio = null;
   let coverJob=0, coverBusy=false, coverPreviewUrl=null;
-  let nextId = 1, tool = 'don', cursor = 0, start = 0, span = 6000, timingIndex = 0;
+  let nextId = 1, tool = 'don', cursor = 0, start = 0, span = 6000, timingIndex = 0, speedIndex = 0;
   let selection = new Set(), history = [], future = [], clipboard = [], dirty = false;
   let pending = null, gesture = null, geometry, playing = null, raf = 0, lastTick = 0, estimate = null;
   let quoted = null, quoteDrag = null;
@@ -151,6 +151,15 @@ function createKasaneEditor(game) {
         </div>
         <div class="ed-actions"><button id="edTimingApply" class="btn">選択点に反映</button>
           <button id="edTimingAdd" class="btn">再生位置に追加</button><button id="edTimingRemove" class="btn">選択点を削除</button></div>
+        <h4 class="ed-subhead">スクロール速度</h4>
+        <p class="ed-note">指定した位置から、音符が流れる速さを変えます（1倍が標準）。BPMのタイミング点があると、そこで1倍に戻ります。</p>
+        <label class="ed-wide">速度変化点<select id="edSpeedList"></select></label>
+        <div class="ed-fields">
+          <label>位置 (ms)<input id="edSpeedTime" type="number" step="1"></label>
+          <label>倍率<input id="edSpeedValue" type="number" min="0.1" max="10" step="0.05" value="1"></label>
+        </div>
+        <div class="ed-actions"><button id="edSpeedApply" class="btn">選択点に反映</button>
+          <button id="edSpeedAdd" class="btn">再生位置に追加</button><button id="edSpeedRemove" class="btn">選択点を削除</button></div>
       </section>
       <section class="ed-card">
         <h3>試遊・書き出し</h3>
@@ -190,6 +199,9 @@ function createKasaneEditor(game) {
   }
   const sorted = () => [...draft.objects].sort((a,b)=>a.t-b.t||a.lane-b.lane||a.id-b.id);
   const reds = () => draft.timing.filter(p=>!p.inherited);
+  // 緑線（継承タイミング点）。value は -100 ÷ 倍率。
+  const greens = () => draft.timing.filter(p=>p.inherited);
+  const speedOf = p => Number(Math.min(10,Math.max(.1,-100/p.value)).toFixed(3));
   function pointAt(t, points=reds()) {
     let result=points[0];
     for (const point of points) { if(point.time>t)break; result=point; }
@@ -363,6 +375,30 @@ function createKasaneEditor(game) {
     field('Meter').value=point.meter;
     field('Kiai').checked=!!(point.effects&1);
     field('TimingRemove').disabled=points.length<=1;
+    syncSpeeds();
+  }
+  function syncSpeeds() {
+    const points=greens(),list=field('SpeedList');
+    list.replaceChildren(...(points.length?points.map(p=>opt(p.time,`${p.time} ms ・ ×${speedOf(p)}`)):[opt('','なし（すべて1倍）')]));
+    speedIndex=Math.max(0,Math.min(speedIndex,points.length-1));
+    list.selectedIndex=points.length?speedIndex:0;
+    const point=points[speedIndex];
+    if(point){field('SpeedTime').value=point.time;field('SpeedValue').value=speedOf(point);}
+    else if(document.activeElement!==field('SpeedTime'))field('SpeedTime').value=Math.round(cursor);
+    field('SpeedApply').disabled=field('SpeedRemove').disabled=!point;
+  }
+  function changeSpeed(add) {
+    const time=add?Math.round(cursor):Number(field('SpeedTime').value),speed=Number(field('SpeedValue').value);
+    if(!Number.isFinite(time)||time<-60000||time>7200000||!(speed>=.1&&speed<=10)){
+      say('位置と倍率（0.1〜10）を確認してください。',true);return;
+    }
+    checkpoint();
+    const current=add?null:greens()[speedIndex];
+    draft.timing=draft.timing.filter(p=>p!==current&&!(p.inherited&&p.time===time));
+    const before=draft.timing.filter(p=>p.time<=time).at(-1);
+    const row={time,value:-100/speed,meter:pointAt(time).meter,inherited:true,effects:before?.effects??0,raw:null};
+    draft.timing.push(row);draft.timing.sort((a,b)=>a.time-b.time||a.inherited-b.inherited);
+    speedIndex=greens().indexOf(row);syncSpeeds();mark();
   }
   function changeTiming(add) {
     const point=reds()[timingIndex];
@@ -430,6 +466,12 @@ function createKasaneEditor(game) {
       if(p.time>=start&&p.time<=start+span){
         ctx.fillStyle='#ff796e';ctx.fillRect(toX(p.time),18,2,53);
       }
+    }
+    for(const p of greens()){
+      if(p.time<start||p.time>start+span)continue;
+      const x=toX(p.time);
+      ctx.fillStyle='#7fe0a0';ctx.fillRect(x,18,2,53);
+      ctx.font='bold 11px system-ui,sans-serif';ctx.fillText('×'+speedOf(p),x+4,66);ctx.font='11px system-ui,sans-serif';
     }
     if(draft.meta.course==='sealed'&&draft.sealedRoute?.at>0){
       const x=toX(draft.sealedRoute.at);
@@ -1309,6 +1351,13 @@ function createKasaneEditor(game) {
   field('Delete').onclick=()=>remove(selection);
   field('TimingList').onchange=()=>{timingIndex=field('TimingList').selectedIndex;syncTiming();};
   field('TimingApply').onclick=()=>changeTiming(false);
+  field('SpeedList').onchange=()=>{speedIndex=field('SpeedList').selectedIndex;syncSpeeds();};
+  field('SpeedApply').onclick=()=>changeSpeed(false);
+  field('SpeedAdd').onclick=()=>changeSpeed(true);
+  field('SpeedRemove').onclick=()=>{
+    const point=greens()[speedIndex];if(!point)return;
+    checkpoint();draft.timing=draft.timing.filter(p=>p!==point);syncSpeeds();mark();draw();
+  };
   field('TimingAdd').onclick=()=>changeTiming(true);
   field('TimingRemove').onclick=()=>{
     const point=reds()[timingIndex];

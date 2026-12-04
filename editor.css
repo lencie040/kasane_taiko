@@ -117,7 +117,7 @@
   font: inherit;
 }
 .ed-meta :is(input,select),.ed-fields :is(input:not([type=checkbox]),select),.ed-wide :is(select,textarea) { width: 100%; }
-.ed-fields label:last-child,.ed-transport label { display: flex; align-items: center; gap: 4px; }
+.ed-fields label:last-child:has(input[type=checkbox]),.ed-transport label { display: flex; align-items: center; gap: 4px; }
 .ed-transport,.ed-tools,.ed-editline { margin-bottom: 8px; }
 .ed-transport label { font-size: 12px; font-weight: 700; }
 #edTime { padding-inline: 6px; font: 700 14px var(--f-num); }
@@ -176,3 +176,5 @@
   touch-action: none;
 }
 #edQuoteFrom,#edQuoteTo { width: 92px; }
+.ed-subhead { margin: 16px 0 4px; font-size: 14px; }
+.ed-note { margin: 0 0 6px; font-size: 12px; color: var(--mute); }
