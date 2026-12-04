@@ -46,7 +46,9 @@ const SealedRoute = (() => {
   }
 
   const remaining = (value,kind,count=1) => Math.max(0,value-count*(kind==='bad'?20:kind==='ok'?2:0));
-  return {parse,ordinary,validSplit,qualifies,remaining,requiredPotential,minPotentialOf,life};
+  // 封印された連打：封印側を叩くと5減り、叩ける側の連打は1打ごとに1回復する。
+  const rollLife = (value,allowed) => allowed?Math.min(life,value+1):Math.max(0,value-5);
+  return {parse,ordinary,validSplit,qualifies,remaining,rollLife,requiredPotential,minPotentialOf,life};
 })();
 
 if(typeof module==='object')module.exports=SealedRoute;
