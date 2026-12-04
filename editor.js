@@ -528,8 +528,7 @@ function createKasaneEditor(game) {
         for(const seal of rollSeals(o)){
           const a=toX(o.t+seal.from),b=toX(o.t+seal.to),up=seal.side==='up',h=r-1;
           ctx.fillStyle='#34152d';ctx.fillRect(a,up?y-h:y,b-a,h);
-          ctx.fillStyle=up?'#fc7264':'#50cbee';ctx.fillRect(a,up?y:y-h,b-a,h);
-          ctx.fillStyle='#ff94bd';ctx.fillRect(a,y-h,1.5,h*2);ctx.fillRect(b-1.5,y-h,1.5,h*2);
+          ctx.strokeStyle='#ff94bd';ctx.lineWidth=1.5;ctx.strokeRect(a,up?y-h:y,b-a,h);
         }
         if(gesture?.rollSeal===o){
           const a=toX(Math.min(gesture.from,gesture.to)),b=toX(Math.max(gesture.from,gesture.to));

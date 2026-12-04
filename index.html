@@ -1484,7 +1484,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="weakness.js?v=context"></script>
 <script src="editor-tempo.js"></script>
 <script src="sealed-route.js?v=roll-seal"></script>
-<script src="editor.js?v=roll-seal"></script>
+<script src="editor.js?v=roll-seal-look"></script>
 <script>
 'use strict';
 /* ================= 定数 ================= */
@@ -4848,19 +4848,53 @@ function drawNote(c,x,y,R,col,alpha){const s=noteSprite(col,R);if(alpha!=null&&a
 function drawRoll(c,x1,x2,y,R,roll,xOf){x2=Math.max(x1,x2);c.save();c.lineCap='round';
   const line=(w,st)=>{c.beginPath();c.moveTo(x1,y);c.lineTo(x2,y);c.lineWidth=w;c.strokeStyle=st;c.stroke();};
   line(R*2.32,'#141019');line(R*2.1,'#f6f0e0');const g=c.createLinearGradient(0,y-R,0,y+R);g.addColorStop(0,'#ffe58a');g.addColorStop(1,'#d39d12');line(R*1.72,g);
-  if(roll?.seals?.length&&xOf)drawRollSeals(c,roll,x1,x2,y,R*.86,xOf);
-  c.restore();drawNote(c,x1,y,R,'r');}
-// 封印した側の半分を暗くし、残りの半分を叩ける色（上の封印はドン、下の封印はカッ）にする。
-function drawRollSeals(c,roll,x1,x2,y,h,xOf){
+  c.restore();drawNote(c,x1,y,R,'r');
+  if(!roll?.seals?.length||!xOf)return;
+  const pn=performance.now();
   for(const seal of roll.seals){
-    const a=Math.max(x1,Math.min(xOf(seal.from),xOf(seal.to))),b=Math.min(x2,Math.max(xOf(seal.from),xOf(seal.to)));
-    if(b<=a)continue;
-    const up=seal.side==='up';
-    c.fillStyle='#741834';c.fillRect(a,up?y-h:y,b-a,h);
-    c.fillStyle=up?'#f2603f':'#41b5d8';c.fillRect(a,up?y:y-h,b-a,h);
-    c.fillStyle='#ff94bd';c.fillRect(a,y-.75,b-a,1.5);c.fillRect(a,y-h,1.5,h*2);c.fillRect(b-1.5,y-h,1.5,h*2);
-  }
-}
+    const a=Math.max(x1,xOf(seal.from)),b=Math.min(x2,xOf(seal.to));
+    if(b-a<.5&&!(seal.from<=roll.t&&seal.to>=roll.end))continue;
+    paintRollSeal(c,a,b,y,R,seal.side,a<=x1+.5,b>=x2-.5,pn,seal.from);
+  }}
+// 封印ノーツと同じ黒地・赤い粒・揺れる縁で、連打の封印した側の半分だけを覆う。
+// 連打の始点・終点まで届く封印は、頭の音符や丸い端も半分覆う。
+function paintRollSeal(c,a,b,y,r,side,head,tail,pn,id){
+  const sign=side==='up'?-1:1,low=LOWFX(),time=REDUCED?0:pn*.0025,R=r*1.12,pts=[];let i=0;
+  const wob=()=>{const k=i++;return low?0:Math.sin(k*1.7+time*2)*.035+Math.sin(k*.71-time*3)*.028;};
+  const arc=(cx,from,to)=>{for(let k=0;k<=8;k++){const t=from+(to-from)*k/8,q=R*(1+wob()*Math.sin(Math.PI*k/8));pts.push([cx+Math.cos(t)*q,y+sign*Math.sin(t)*q]);}};
+  if(head)arc(a,Math.PI,Math.PI/2);
+  const step=Math.max(4,r*.25);
+  for(let x=a;x<b;x+=step)pts.push([x,y+sign*R*(1+wob())]);
+  pts.push([b,y+sign*R*(1+wob())]);
+  if(tail)arc(b,Math.PI/2,0);
+  const left=head?a-R:a,right=tail?b+R:b;
+  pts.push([right,y],[left,y]);
+  const shape=()=>{c.beginPath();pts.forEach(([px,py],k)=>k?c.lineTo(px,py):c.moveTo(px,py));c.closePath();};
+  c.save();shape();c.fillStyle='#100007';c.fill();
+  // 中の赤い粒（封印ノーツと同じ密度）。
+  c.save();shape();c.clip();
+  let seed=(Math.floor((REDUCED?0:pn)/85)+17)*97+Math.round(id)*13;
+  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};
+  c.shadowColor='#ff1034';c.shadowBlur=low?0:5;
+  const count=Math.min(400,Math.round(45*(right-left)/r));
+  for(let k=0;k<count;k++){c.fillStyle=k%4?'#e51029':'#ff8790';const sz=1+rnd()*r*.065;c.fillRect(left+rnd()*(right-left),y+sign*rnd()*R*1.1-(sign<0?sz:0),sz,sz);}
+  c.restore();
+  c.shadowColor='#ff1744';c.shadowBlur=low?0:r*.11;c.strokeStyle='#ee1741';c.lineWidth=Math.max(1,r*.022);
+  c.beginPath();pts.slice(0,-2).forEach(([px,py],k)=>k?c.lineTo(px,py):c.moveTo(px,py));if(!head)c.moveTo(a,y),c.lineTo(...pts[0]);c.stroke();
+  if(!tail){c.beginPath();c.moveTo(b,y);c.lineTo(...pts[pts.length-3]);c.stroke();}
+  // 200msごとに配置を変える四角を、外周と通常側との境界に並べる。
+  let frameSeed=(REDUCED?12345:Math.floor(pn/200)*997)+Math.round(id)*131;
+  const fr=()=>{frameSeed=(Math.imul(frameSeed,1664525)+1013904223)|0;return(frameSeed>>>0)/4294967296;};
+  const square=(px,py)=>{const size=r*(.10+fr()*.055),kind=Math.floor(fr()*3),w=kind===0?size*1.8:size,h=kind===1?size*1.8:size;
+    c.fillStyle='#24000c';c.fillRect(px-w/2,py-h/2,w,h);c.strokeStyle=fr()<.25?'#ff5376':'#ff234f';c.lineWidth=Math.max(1.2,r*.035);c.strokeRect(px-w/2,py-h/2,w,h);};
+  const gap=r*.26,outer=pts.slice(0,-2);let walked=0;
+  for(let k=1;k<outer.length;k++){const [x0,y0]=outer[k-1],[x1,y1]=outer[k],len=Math.hypot(x1-x0,y1-y0);
+    while(walked<len){const u=walked/len,drift=(fr()-.5)*r*.12;square(x0+(x1-x0)*u,y0+(y1-y0)*u+sign*drift);walked+=gap*(.8+fr()*.4);}
+    walked-=len;}
+  c.shadowBlur=low?0:r*.06;c.strokeStyle='#ff3155';c.lineWidth=Math.max(1.2,r*.028);c.beginPath();c.moveTo(left,y);c.lineTo(right,y);c.stroke();
+  c.shadowBlur=low?0:r*.11;
+  for(let x=left+gap*fr();x<right;x+=gap*(.8+fr()*.4))square(x,y+(fr()-.5)*r*.07);
+  c.restore();}
 function drawStar(c,x,y,s){c.beginPath();for(let i=0;i<8;i++){const q=i%2?s*.38:s,a=i*Math.PI/4-Math.PI/2;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q);}c.closePath();c.fill();}
 function bgPattern(){if(bgPat)return bgPat;const t=document.createElement('canvas');t.width=64;t.height=32;const x=t.getContext('2d');x.fillStyle='#0c1024';x.fillRect(0,0,64,32);
   const fan=(cx,cy)=>{x.beginPath();x.arc(cx,cy,31,Math.PI,0);x.fillStyle='#0c1024';x.fill();for(const q of[30,23,16,9]){x.beginPath();x.arc(cx,cy,q,Math.PI,0);x.strokeStyle='rgba(242,236,220,.05)';x.lineWidth=1.4;x.stroke();}};
@@ -5169,7 +5203,7 @@ function drawFalling(now,pn){
     for(const seal of roll.seals||[]){
       const y1=Math.max(y,position(seal.to,roll.speed)),y2=Math.min(end,position(seal.from,roll.speed));
       if(y2<=y1)continue;
-      if(seal.side==='up'){band(.04,1,y1,y2,'#741834');band(3,3.96,y1,y2,'#741834');}else band(1,3,y1,y2,'#741834');
+      if(seal.side==='up'){band(.04,1,y1,y2,'#100007');band(3,3.96,y1,y2,'#100007');}else band(1,3,y1,y2,'#100007');
     }
   }
   const targets=g.targets;
