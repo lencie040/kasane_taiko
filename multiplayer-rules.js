@@ -162,9 +162,9 @@ const TaikoMatchRules = (() => {
       if (rollIndex===-1) return;
       const roll = chart.rolls[rollIndex];
       if (!roll.hits) {
-        // 封印した範囲：上を封印するとドンだけ、下を封印するとカッだけが入る。
+        // 封印した範囲：上を封印するとドンだけ、下を封印するとカッだけが入り、両方を封印すると入らない。
         const seal = (roll.seals||[]).find(seal=>time>=seal.from && time<=seal.to);
-        if (seal && (seal.side==='up')!==(color==='d')) return;
+        if (seal && (seal.side==='both' || (seal.side==='up')!==(color==='d'))) return;
         award(roll.big?200:100);
         state.effect={kind:'roll',time};
       } else if (color==='d') {

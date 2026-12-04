@@ -117,7 +117,7 @@ function createKasaneEditor(game) {
         <button id="edUndo" class="btn small">元に戻す</button><button id="edRedo" class="btn small">やり直す</button>
         <button id="edDelete" class="btn small">選択を削除</button>
         <label>封印する側<select id="edSeal"><option value="left">左手</option><option value="right">右手</option><option value="">解除</option></select></label>
-        <label>連打の封印<select id="edRollSeal"><option value="up">上（ドンだけ有効）</option><option value="down">下（カッだけ有効）</option><option value="">解除</option></select></label>
+        <label>連打の封印<select id="edRollSeal"><option value="up">上（ドンだけ有効）</option><option value="down">下（カッだけ有効）</option><option value="both">両方（叩かない）</option><option value="">解除</option></select></label>
         <span id="edToolHelp"></span>
       </div>
       <canvas id="edTimeline" tabindex="0" aria-label="波形と4段の譜面タイムライン"></canvas>
@@ -331,7 +331,7 @@ function createKasaneEditor(game) {
   function refreshSelection() {
     const selected=draft.objects.filter(o=>selection.has(o.id));
     const one=selected[0];
-    field('Selection').textContent=selected.length===1?`選択中  ${clock(one.t)} ・ ${one.lane+1}段目${one.end!=null?` ・ ${Math.round(one.end-one.t)} ms`:''}${one.seal?` ・ ${one.seal==='left'?'左手':'右手'}封印`:''}${one.type==='roll'&&rollSeals(one).length?` ・ 封印 ${rollSeals(one).map(seal=>`${Math.round(seal.from)}〜${Math.round(seal.to)} ms ${seal.side==='up'?'上':'下'}`).join('、')}`:''}`:
+    field('Selection').textContent=selected.length===1?`選択中  ${clock(one.t)} ・ ${one.lane+1}段目${one.end!=null?` ・ ${Math.round(one.end-one.t)} ms`:''}${one.seal?` ・ ${one.seal==='left'?'左手':'右手'}封印`:''}${one.type==='roll'&&rollSeals(one).length?` ・ 封印 ${rollSeals(one).map(seal=>`${Math.round(seal.from)}〜${Math.round(seal.to)} ms ${seal.side==='up'?'上':seal.side==='down'?'下':'両方'}`).join('、')}`:''}`:
       selected.length?`${selected.length}個を選択中`:`${draft.objects.length}個のオブジェクト`;
     field('Delete').disabled=!selected.length;
   }
@@ -526,9 +526,9 @@ function createKasaneEditor(game) {
       ctx.fill();ctx.strokeStyle=selected?'#fff491':'#fff2e5';ctx.lineWidth=selected?3:1.6;ctx.stroke();
       if(o.type==='roll'){
         for(const seal of rollSeals(o)){
-          const a=toX(o.t+seal.from),b=toX(o.t+seal.to),up=seal.side==='up',h=r-1;
-          ctx.fillStyle='#34152d';ctx.fillRect(a,up?y-h:y,b-a,h);
-          ctx.strokeStyle='#ff94bd';ctx.lineWidth=1.5;ctx.strokeRect(a,up?y-h:y,b-a,h);
+          const a=toX(o.t+seal.from),b=toX(o.t+seal.to),h=r-1,top=seal.side==='down'?y:y-h,height=seal.side==='both'?h*2:h;
+          ctx.fillStyle='#34152d';ctx.fillRect(a,top,b-a,height);
+          ctx.strokeStyle='#ff94bd';ctx.lineWidth=1.5;ctx.strokeRect(a,top,b-a,height);
         }
         if(gesture?.rollSeal===o){
           const a=toX(Math.min(gesture.from,gesture.to)),b=toX(Math.max(gesture.from,gesture.to));

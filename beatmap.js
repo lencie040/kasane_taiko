@@ -73,7 +73,7 @@ function readSealedSides(target, sides) {
 }
 
 // 連打の封印。範囲は連打の始点からのミリ秒で保存し、読み込むと曲中の時刻にする。
-// 上を封印するとドンだけ、下を封印するとカッだけが連打数に入る。
+// 上を封印するとドンだけ、下を封印するとカッだけが連打数に入る。両方を封印した範囲はどちらも入らない。
 function rollNoiseId(roll, i) { return 'roll:'+i+':'+Math.round(roll.t); }
 
 function readRollSeals(roll, value) {
@@ -82,7 +82,7 @@ function readRollSeals(roll, value) {
   for(const item of value){
     if(!Array.isArray(item))continue;
     const [a,b,side]=item;
-    if((side!=='up'&&side!=='down')||!Number.isFinite(a)||!Number.isFinite(b))continue;
+    if((side!=='up'&&side!=='down'&&side!=='both')||!Number.isFinite(a)||!Number.isFinite(b))continue;
     const from=Math.max(0,Math.min(a,b)),to=Math.min(length,Math.max(a,b));
     if(to-from>=1)seals.push({from:roll.t+from,to:roll.t+to,side});
   }
@@ -105,7 +105,7 @@ function rollSealAt(roll, t) {
   return null;
 }
 
-function rollColorAllowed(side, color) { return !side||(side==='up'?color==='d':color==='k'); }
+function rollColorAllowed(side, color) { return !side||(side==='up'?color==='d':side==='down'?color==='k':false); }
 
 if (typeof module === 'object') module.exports = { COURSE_ORDER, COURSE_ALIAS, norm, parseOsu, guessCourse, segAt, readSealedSides, canSealNote,
   rollNoiseId, readRollSeals, writeRollSeals, rollSealAt, rollColorAllowed };

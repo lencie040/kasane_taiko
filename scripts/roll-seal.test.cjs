@@ -27,6 +27,9 @@ test('an upper seal counts only don and a lower seal counts only ka',()=>{
   assert(rollColorAllowed('down','k'));
   assert(!rollColorAllowed('down','d'));
   assert(rollColorAllowed(null,'k'));
+  assert(!rollColorAllowed('both','d'));
+  assert(!rollColorAllowed('both','k'));
+  assert.deepEqual(readRollSeals(roll,[[0,100,'both']]),[{from:1000,to:1100,side:'both'}]);
 });
 
 test('hard mode loses 5 life for a sealed hit and gains 1 for a good roll hit',()=>{
@@ -42,5 +45,8 @@ test('online scoring ignores hits on the sealed side of a roll',()=>{
   // 0=左カッ 1=左ドン 2=右ドン 3=右カッ
   const inputs = [[0,1100],[1,1200],[2,1600],[3,1700],[1,2100]];
   for(const [i,[role,time]] of inputs.entries())rules.scoreInput(state,chart,role,time,i,false);
+  assert.equal(state.score,200);
+  const both = {targets:[],rolls:[{t:0,end:500,seals:[{from:0,to:500,side:'both'}]}]};
+  for(const [i,role] of [0,1,2,3].entries())rules.scoreInput(state,both,role,100+i,10+i,false);
   assert.equal(state.score,200);
 });

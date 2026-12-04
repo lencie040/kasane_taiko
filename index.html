@@ -1469,12 +1469,12 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <div id="drop" hidden>.ktz をここにドロップ</div>
 
 <script src="content/fonts/murecho-glyphs.js"></script>
-<script src="beatmap.js?v=roll-seal"></script>
+<script src="beatmap.js?v=roll-seal-both"></script>
 <script src="dan-dojo.js?v=1"></script>
 <script src="story.js?v=1"></script>
 <script src="difficulty.js?v=inserted-16ths"></script>
 <script src="restricted-songs.js?v=admin"></script>
-<script src="multiplayer-rules.js?v=roll-seal"></script>
+<script src="multiplayer-rules.js?v=roll-seal-both"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="multiplayer-peer.js?v=opponent-lane"></script>
 <script src="match-config.js"></script>
@@ -1484,7 +1484,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="weakness.js?v=context"></script>
 <script src="editor-tempo.js"></script>
 <script src="sealed-route.js?v=roll-seal"></script>
-<script src="editor.js?v=roll-seal-look"></script>
+<script src="editor.js?v=roll-seal-both"></script>
 <script>
 'use strict';
 /* ================= 定数 ================= */
@@ -3705,6 +3705,7 @@ function playTraining(run,now){
     if(event.roll){
       if(!event.roll.done){
         const color=rollColorFor(event.roll,event.time);
+        if(!color)continue;
         run.flash[(color==='d'?'don':'ka')+(bot.index%2?'L':'R')]=performance.now();
         playSE(color==='d'?'don':'ka');
         rollHit(event.roll,color,event.time);
@@ -4178,7 +4179,8 @@ function rollHit(r,color,t=G.now){
     if(!allowed){if(DBG)dbg.bad.rollNoise++;return;}
     if(r.first==null)r.first=t;r.count++;r.last=t;addRoll(Math.floor((r.big?200:100)*(G.st.ab?G.st.ab.fx.roll:1)),false,true);fxRoll(r);}}
 // オートや練習相手が封印された連打で叩く色。
-function rollColorFor(roll,t){return rollSealAt(roll,t)==='down'?'k':'d';}
+// 両方を封印した範囲では叩かない（null）。
+function rollColorFor(roll,t){const side=rollSealAt(roll,t);return side==='both'?null:side==='down'?'k':'d';}
 function addRoll(pts,bonus,drum){for(const st of D?[G.st,D.st]:[G.st]){if(!bonus)st.roll++;if(drum)st.rollDrum++;st.score+=pts;}if(D)checkDanFail();}
 function activeRoll(t){for(const r of G.rolls)if(!r.done&&t>=r.t&&t<=r.end)return r;return null;}
 function nextTargetAfter(tg){const T=G.targets;const i=T.indexOf(tg);for(let j=i+1;j<T.length;j++)if(T[j].t>tg.t)return T[j];return null;}
@@ -4269,7 +4271,7 @@ function autoplayRows(now){const T=G.targets,played={};
     G.flash[role]=performance.now();if(!played[tg.color]){played[tg.color]=1;playSE(tg.color==='d'?'don':'ka');}
     judge(tg,'good',0);}
   for(const r of G.rolls){if(r.done||now<r.t||now>r.end)continue;
-    if(autoRollDue(r,now)){G.autoSide^=1;const color=rollColorFor(r,now),role=(color==='d'?'don':'ka')+(G.autoSide?'L':'R');G.flash[role]=performance.now();rollHit(r,color);}}}
+    if(autoRollDue(r,now)){const color=rollColorFor(r,now);if(!color)continue;G.autoSide^=1;const role=(color==='d'?'don':'ka')+(G.autoSide?'L':'R');G.flash[role]=performance.now();rollHit(r,color);}}}
 function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.targets;
   for(let i=G.cursor;i<T.length;i++){const tg=T[i];if(tg.t>now)break;if(tg.judged||tg.autoDone)continue;tg.autoDone=true;
     if(tg.type==='chord'&&tg.notes.some(n=>n.noise)){fallingRoles(tg,0).forEach(role=>press(role,tg.t,true));}
@@ -4279,7 +4281,7 @@ function autoplay(now){if(G.chart.multiRow){autoplayRows(now);return;}const T=G.
       if(tg.big)press(tg.color==='d'?(s?'donR':'donL'):(s?'kaR':'kaL'),tg.t+1,true);}}
   let nextT=Infinity;for(let i=G.cursor;i<T.length;i++)if(!T[i].judged){nextT=T[i].t;break;}
   for(const r of G.rolls){if(r.done||now<r.t||now>r.end)continue;if(nextT-now<G.win.bad+10)continue;
-    if(autoRollDue(r,now)){G.autoSide^=1;press((rollColorFor(r,now)==='d'?'don':'ka')+(G.autoSide?'L':'R'),now,true);}}}
+    if(autoRollDue(r,now)){const color=rollColorFor(r,now);if(!color)continue;G.autoSide^=1;press((color==='d'?'don':'ka')+(G.autoSide?'L':'R'),now,true);}}}
 function expireTargets(t){
   const T=G.targets;
   while(G.cursor<T.length){const tg=T[G.cursor];if(tg.judged){G.cursor++;continue;}if(tg===G.openChord)break;
@@ -4854,11 +4856,13 @@ function drawRoll(c,x1,x2,y,R,roll,xOf){x2=Math.max(x1,x2);c.save();c.lineCap='r
   for(const seal of roll.seals){
     const a=Math.max(x1,xOf(seal.from)),b=Math.min(x2,xOf(seal.to));
     if(b-a<.5&&!(seal.from<=roll.t&&seal.to>=roll.end))continue;
-    paintRollSeal(c,a,b,y,R,seal.side,a<=x1+.5,b>=x2-.5,pn,seal.from);
+    const head=a<=x1+.5,tail=b>=x2-.5;
+    if(seal.side==='both'){paintRollSeal(c,a,b,y,R,'up',head,tail,pn,seal.from,false);paintRollSeal(c,a,b,y,R,'down',head,tail,pn,seal.from+1,false);}
+    else paintRollSeal(c,a,b,y,R,seal.side,head,tail,pn,seal.from);
   }}
 // 封印ノーツと同じ黒地・赤い粒・揺れる縁で、連打の封印した側の半分だけを覆う。
 // 連打の始点・終点まで届く封印は、頭の音符や丸い端も半分覆う。
-function paintRollSeal(c,a,b,y,r,side,head,tail,pn,id){
+function paintRollSeal(c,a,b,y,r,side,head,tail,pn,id,middle=true){
   const sign=side==='up'?-1:1,low=LOWFX(),time=REDUCED?0:pn*.0025,R=r*1.12,pts=[];let i=0;
   const wob=()=>{const k=i++;return low?0:Math.sin(k*1.7+time*2)*.035+Math.sin(k*.71-time*3)*.028;};
   const arc=(cx,from,to)=>{for(let k=0;k<=8;k++){const t=from+(to-from)*k/8,q=R*(1+wob()*Math.sin(Math.PI*k/8));pts.push([cx+Math.cos(t)*q,y+sign*Math.sin(t)*q]);}};
@@ -4892,9 +4896,12 @@ function paintRollSeal(c,a,b,y,r,side,head,tail,pn,id){
   for(let k=1;k<outer.length;k++){const [x0,y0]=outer[k-1],[x1,y1]=outer[k],len=Math.hypot(x1-x0,y1-y0);
     while(walked<len){const u=walked/len,drift=(fr()-.5)*r*.12;square(x0+(x1-x0)*u+(x0===x1?drift:0),y0+(y1-y0)*u+(x0===x1?0:sign*drift));walked+=gap*(.8+fr()*.4);}
     walked-=len;}
-  c.shadowBlur=low?0:r*.06;c.strokeStyle='#ff3155';c.lineWidth=Math.max(1.2,r*.028);c.beginPath();c.moveTo(left,y);c.lineTo(right,y);c.stroke();
-  c.shadowBlur=low?0:r*.11;
-  for(let x=left+gap*fr();x<right;x+=gap*(.8+fr()*.4))square(x,y+(fr()-.5)*r*.07);
+  // 通常側との境界。両方を封印したときは境界がないので描かない。
+  if(middle){
+    c.shadowBlur=low?0:r*.06;c.strokeStyle='#ff3155';c.lineWidth=Math.max(1.2,r*.028);c.beginPath();c.moveTo(left,y);c.lineTo(right,y);c.stroke();
+    c.shadowBlur=low?0:r*.11;
+    for(let x=left+gap*fr();x<right;x+=gap*(.8+fr()*.4))square(x,y+(fr()-.5)*r*.07);
+  }
   c.restore();}
 function drawStar(c,x,y,s){c.beginPath();for(let i=0;i<8;i++){const q=i%2?s*.38:s,a=i*Math.PI/4-Math.PI/2;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q);}c.closePath();c.fill();}
 function bgPattern(){if(bgPat)return bgPat;const t=document.createElement('canvas');t.width=64;t.height=32;const x=t.getContext('2d');x.fillStyle='#0c1024';x.fillRect(0,0,64,32);
@@ -5200,11 +5207,11 @@ function drawFalling(now,pn){
     if(end<=y)continue;
     const balloon=roll.type==='balloon';
     band(balloon?1.04:.04,balloon?2.96:3.96,y,end,balloon?'#774577':'#635434');
-    // 封印した範囲は、叩けない色の列を暗くする（上の封印はカッの列、下の封印はドンの列）。
+    // 封印した範囲は、叩けない色の列を暗くする（上の封印はカッの列、下の封印はドンの列、両方は全列）。
     for(const seal of roll.seals||[]){
       const y1=Math.max(y,position(seal.to,roll.speed)),y2=Math.min(end,position(seal.from,roll.speed));
       if(y2<=y1)continue;
-      if(seal.side==='up'){band(.04,1,y1,y2,'#100007');band(3,3.96,y1,y2,'#100007');}else band(1,3,y1,y2,'#100007');
+      if(seal.side==='up'){band(.04,1,y1,y2,'#100007');band(3,3.96,y1,y2,'#100007');}else if(seal.side==='down')band(1,3,y1,y2,'#100007');else band(.04,3.96,y1,y2,'#100007');
     }
   }
   const targets=g.targets;
@@ -5758,7 +5765,7 @@ function guideNoisePreview(){
 // 遊び方の図：上の封印（ドンだけ）と下の封印（カッだけ）の連打。
 function guideRollSealPreview(){
   const box=el('div',{style:'display:flex;flex-wrap:wrap;gap:16px;margin:16px 0'}),previews=[];
-  for(const [side,title,help] of [['up','上半分を封印','ドンだけが連打数に入る'],['down','下半分を封印','カッだけが連打数に入る']]){
+  for(const [side,title,help] of [['up','上半分を封印','ドンだけが連打数に入る'],['down','下半分を封印','カッだけが連打数に入る'],['both','両方を封印','叩かずに待つ']]){
     const canvas=el('canvas',{width:320,height:120,role:'img','aria-label':title,style:'width:100%;max-width:320px;height:auto;display:block;background:#090c18;border-radius:12px'});
     box.append(el('figure',{style:'margin:0;flex:1 1 200px;max-width:320px'},canvas,el('figcaption',{style:'text-align:center;margin-top:8px'},el('b',null,title),el('br'),help)));
     previews.push({canvas,roll:{type:'roll',t:0,end:1000,seals:[{from:250,to:1000,side}]}});
@@ -5792,12 +5799,13 @@ function renderGuide(){const b=$('#howtoBody');b.innerHTML='';const K=S.keys.map
       el('p',null,'小ドンと小カッの2つ同時押しでは両方に置けます。小音符3つの同時押しでは、1個だけある色の音符に置けます。それぞれの音符の封印を確認して同時に叩きます。禁止された手で叩くと、その列はすべて不可です。大きい単音符に封印がある場合は、封印されていない側の片手で叩きます。'),
       el('p',{class:'gnote'},'編集するには「設定」で「編集モード」にし、曲詳細の「封印ノーツを視覚的に編集」を開きます。スライダーで時刻を移動し、音符の左／右半分をクリックして配置。同じ側を再クリックすると解除できます。変更は自動保存されます。編集をOFFにしても、配置済みの封印ノーツは演奏に反映されます。')),
     sec('封印された連打',guideRollSealPreview(),
-      el('p',null,'連打の帯の上半分か下半分が、封印ノーツと同じ黒い模様で覆われている範囲があります。その範囲では、封印されていない側の色だけが連打として数えられます。'),
+      el('p',null,'連打の帯の上半分・下半分・全体が、封印ノーツと同じ黒い模様で覆われている範囲があります。その範囲では、封印されていない側の色だけが連打として数えられます。'),
       el('ul',{class:'glist'},
         el('li',null,el('b',null,'上半分を封印'),'：ドンの ',kc(1),'・',kc(2),' だけが連打数に入ります。カッは数えられません。'),
-        el('li',null,el('b',null,'下半分を封印'),'：カッの ',kc(0),'・',kc(3),' だけが連打数に入ります。ドンは数えられません。')),
+        el('li',null,el('b',null,'下半分を封印'),'：カッの ',kc(0),'・',kc(3),' だけが連打数に入ります。ドンは数えられません。'),
+        el('li',null,el('b',null,'両方を封印'),'：ドンもカッも数えられません。その範囲は叩かずに待ちます。')),
       el('p',null,'封印側の色を叩いても不可にはならず、連打数とスコアが入らないだけです。封印ハードモードでは、封印側を1打叩くごとにライフが5減り、叩ける側の連打は1打ごとにライフが1回復します（最大100）。4レーン落下モードでは、叩けない色の列が黒く表示されます。'),
-      el('p',{class:'gnote'},'エディットモードでは、封印ツールを選び「連打の封印」で上か下を選んで、連打の上を横にドラッグすると範囲を封印できます。連打をクリックすると全体を封印し、封印済みの範囲をクリックすると解除します。')),
+      el('p',{class:'gnote'},'エディットモードでは、封印ツールを選び「連打の封印」で上・下・両方を選んで、連打の上を横にドラッグすると範囲を封印できます。連打をクリックすると全体を封印し、封印済みの範囲をクリックすると解除します。')),
     sec('ミスになる押し方',el('p',null,'次のどれかになると、その列の音符はすべて「不可」です。'),
       el('ul',{class:'glist'},el('li',null,el('b',null,'多すぎる'),'：ドン1つの列で ',kc(1),' と ',kc(2),' を両方叩く'),el('li',null,el('b',null,'足りない'),'：ドン2つの列で ',kc(1),' だけ叩く'),
         el('li',null,el('b',null,'色が違う'),'：ドンとカッの列で ',kc(1),' と ',kc(2),' を叩く'),el('li',null,el('b',null,'同じキーを2回'),'：同じ列の中で同じキーをもう一度叩く')),
