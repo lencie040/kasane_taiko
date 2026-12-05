@@ -4856,7 +4856,7 @@ function drawRoll(c,x1,x2,y,R,roll,xOf){x2=Math.max(x1,x2);c.save();c.lineCap='r
   if(!sprite)return;
   // 始点が判定枠で止まって描かれる表示では、止まった位置より手前を切る。
   c.save();c.beginPath();c.rect(x1>base+.5?x1:base-R*3,y-R*3,1e5,R*6);c.clip();
-  c.drawImage(sprite.canvas,base+sprite.left,y-sprite.half,sprite.w,sprite.h);c.restore();}
+  c.drawImage(sprite.canvas,0,sprite.row*sprite.rowH,sprite.canvas.width,sprite.rowH,base+sprite.left,y-sprite.half,sprite.w,sprite.h);c.restore();}
 // 連打の封印を、上半分・下半分ごとにつながった範囲へまとめる。
 // 上→両方→下のように続く封印は1つの模様として描き、片側だけの区間に通常側との境界を引く。
 function rollSealParts(seals){
@@ -4871,27 +4871,33 @@ function rollSealParts(seals){
     const last=seam[seam.length-1];if(last&&last[1]===cuts[i-1])last[1]=cuts[i];else seam.push([cuts[i-1],cuts[i]]);}
   return {top,bottom,seam};
 }
-// 封印の模様は画像に描いておき、約83ms（60fpsの5フレーム）ごとにだけ描き直す。
-const ROLL_SEAL_FRAME=1000/12,ROLL_SEAL_SCALE=.5;
+// 封印の模様は4通りだけ、1枚の画像に縦に並べて1回ずつ描き、あとは約83msごとに切り替えて貼るだけにする。
+const ROLL_SEAL_FRAME=1000/12,ROLL_SEAL_SCALE=.5,ROLL_SEAL_VARIANTS=4;
 function rollSealSprite(roll,R,ppm,pn){
   if(!(ppm>0)||!Number.isFinite(ppm))return null;
   let parts=roll.sealParts;
   if(parts?.seals!==roll.seals)parts=roll.sealParts={seals:roll.seals,...rollSealParts(roll.seals)};
-  // 丸い端の縁の四角と発光まで入るよう、上下左右に余白を取る（足りないと端の描画が欠ける）。
-  const pad=R*2.4,left=-pad,w=(roll.end-roll.t)*ppm+pad*2,h=pad*2,half=pad;
+  // 丸い端の縁の四角まで入るよう、上下左右に余白を取る（足りないと端の描画が欠ける）。
+  const pad=R*2,left=-pad,w=(roll.end-roll.t)*ppm+pad*2,h=pad*2,half=pad;
   // 連打の封印だけ画質を下げる（画面の半分の解像度で描いて引き伸ばす）。
   const dpr=Math.min(ROLL_SEAL_SCALE,8192/Math.max(1,w));
-  const key=[Math.round(R*4),Math.round(w),dpr.toFixed(3),roll.t,roll.end,Math.round(ppm*1e5)].join('|'),stamp=REDUCED?0:Math.floor(pn/ROLL_SEAL_FRAME);
+  const key=[Math.round(R*4),Math.round(w),dpr.toFixed(3),roll.t,roll.end,Math.round(ppm*1e5)].join('|');
   let sprite=roll.sealSprite;
-  if(sprite?.key===key&&sprite.stamp===stamp&&sprite.parts===parts)return sprite;
-  if(sprite?.key!==key){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(w*dpr));canvas.height=Math.ceil(h*dpr);
-    sprite=roll.sealSprite={canvas,ctx:canvas.getContext('2d'),key,left,w,h,half};}
-  sprite.stamp=stamp;sprite.parts=parts;
-  const c=sprite.ctx,time=stamp*ROLL_SEAL_FRAME,X=t=>(t-roll.t)*ppm;
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,sprite.canvas.width,sprite.canvas.height);c.setTransform(dpr,0,0,dpr,-left*dpr,half*dpr);
-  for(const [list,side] of [[parts.top,'up'],[parts.bottom,'down']])
-    for(const [a,b] of list)paintRollSeal(c,X(a),X(b),0,R,side,X(a)<=1,X(b)>=X(roll.end)-1,time,a*2+(side==='up'?0:1));
-  for(const [a,b] of parts.seam)paintRollSeam(c,X(a),X(b),0,R,X(a)<=1,X(b)>=X(roll.end)-1,time,a);
+  if(sprite?.key!==key||sprite.parts!==parts){
+    const canvas=document.createElement('canvas'),rowH=Math.ceil(h*dpr);
+    canvas.width=Math.max(1,Math.ceil(w*dpr));canvas.height=rowH*ROLL_SEAL_VARIANTS;
+    sprite=roll.sealSprite={canvas,ctx:canvas.getContext('2d'),key,parts,left,w,h,half,dpr,rowH,painted:[]};
+  }
+  const index=REDUCED?0:Math.floor(pn/ROLL_SEAL_FRAME)%ROLL_SEAL_VARIANTS;
+  if(!sprite.painted[index]){
+    sprite.painted[index]=true;
+    const c=sprite.ctx,time=index*250,X=t=>(t-roll.t)*ppm;
+    c.setTransform(dpr,0,0,dpr,-left*dpr,index*sprite.rowH+half*dpr);
+    for(const [list,side] of [[parts.top,'up'],[parts.bottom,'down']])
+      for(const [a,b] of list)paintRollSeal(c,X(a),X(b),0,R,side,X(a)<=1,X(b)>=X(roll.end)-1,time,a*2+(side==='up'?0:1));
+    for(const [a,b] of parts.seam)paintRollSeam(c,X(a),X(b),0,R,X(a)<=1,X(b)>=X(roll.end)-1,time,a);
+  }
+  sprite.row=index;
   return sprite;
 }
 const sealRandom=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};
@@ -4915,13 +4921,13 @@ function paintRollSeal(c,a,b,y,r,side,head,tail,pn,id){
   // 中の赤い粒（封印ノーツの半分の密度）。
   c.save();shape();c.clip();
   const rnd=sealRandom((Math.floor((REDUCED?0:pn)/85)+17)*97+Math.round(id)*13);
-  c.shadowColor='#ff1034';c.shadowBlur=low?0:5;
   const count=Math.min(200,Math.round(22.5*(right-left)/r));
   for(let k=0;k<count;k++){c.fillStyle=k%4?'#e51029':'#ff8790';const sz=1+rnd()*r*.065;c.fillRect(left+rnd()*(right-left),y+sign*rnd()*R*1.1-(sign<0?sz:0),sz,sz);}
   c.restore();
-  c.shadowColor='#ff1744';c.shadowBlur=low?0:r*.11;c.strokeStyle='#ee1741';c.lineWidth=Math.max(1,r*.022);
-  c.beginPath();pts.slice(0,-2).forEach(([px,py],k)=>k?c.lineTo(px,py):c.moveTo(px,py));if(!head)c.moveTo(a,y),c.lineTo(...pts[0]);c.stroke();
-  if(!tail){c.beginPath();c.moveTo(b,y);c.lineTo(...pts[pts.length-3]);c.stroke();}
+  // 発光（shadowBlur）は重いので、太い半透明の線を下に引いて代わりにする。
+  const outline=()=>{c.beginPath();pts.slice(0,-2).forEach(([px,py],k)=>k?c.lineTo(px,py):c.moveTo(px,py));if(!head)c.moveTo(a,y),c.lineTo(...pts[0]);if(!tail)c.moveTo(b,y),c.lineTo(...pts[pts.length-3]);};
+  outline();c.strokeStyle='rgba(255,23,68,.35)';c.lineWidth=Math.max(3,r*.12);c.stroke();
+  outline();c.strokeStyle='#ee1741';c.lineWidth=Math.max(1,r*.022);c.stroke();
   // 200msごとに配置を変える四角を外周に並べる。連打の途中で切れる側（縦の辺）にも並べる。
   const fr=sealRandom((REDUCED?12345:Math.floor(pn/200)*997)+Math.round(id)*131);
   const gap=r*.26,outer=[...(head?[]:[[a,y]]),...pts.slice(0,-2),...(tail?[]:[[b,y]])];let walked=0;
@@ -4933,9 +4939,8 @@ function paintRollSeal(c,a,b,y,r,side,head,tail,pn,id){
 function paintRollSeam(c,a,b,y,r,head,tail,pn,id){
   const low=LOWFX(),R=r*1.12,left=head?a-R:a,right=tail?b+R:b,gap=r*.26;
   const fr=sealRandom((REDUCED?12345:Math.floor(pn/200)*997)+Math.round(id)*131+7);
-  c.save();c.shadowColor='#ff1744';c.shadowBlur=low?0:r*.06;c.strokeStyle='#ff3155';c.lineWidth=Math.max(1.2,r*.028);
-  c.beginPath();c.moveTo(left,y);c.lineTo(right,y);c.stroke();
-  c.shadowBlur=low?0:r*.11;
+  c.save();c.beginPath();c.moveTo(left,y);c.lineTo(right,y);
+  c.strokeStyle='rgba(255,23,68,.35)';c.lineWidth=Math.max(3,r*.1);c.stroke();c.strokeStyle='#ff3155';c.lineWidth=Math.max(1.2,r*.028);c.stroke();
   for(let x=left+gap*fr();x<right;x+=gap*(.8+fr()*.4))sealSquare(c,x,y+(fr()-.5)*r*.07,r,fr);
   c.restore();}
 function drawStar(c,x,y,s){c.beginPath();for(let i=0;i<8;i++){const q=i%2?s*.38:s,a=i*Math.PI/4-Math.PI/2;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q);}c.closePath();c.fill();}
