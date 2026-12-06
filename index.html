@@ -1165,22 +1165,109 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 .story-intro::backdrop{background:rgba(10,6,16,.6)}
 .story-intro h2{margin:0 0 8px;font-size:20px}
 .res-note.story-unlock{color:#ffd27a;font-weight:800}
-.story-locked-note{flex-basis:100%;margin:4px 0;padding:8px 12px;border-radius:10px;background:rgba(45,25,54,.82);color:#fff3df;font-weight:700}
-.story-admin{display:grid;gap:14px}
-.story-admin section{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel)}
-.story-admin h3{margin:0 0 8px;font-size:16px}
-.story-admin ol,.story-admin ul{margin:6px 0;padding-left:1.6em;display:grid;gap:4px}
-.story-admin li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.story-admin li .boss{font-size:11px;font-weight:800;color:#ffd27a}
-.story-admin .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.story-admin .muted{color:var(--mute);font-size:12px;margin:4px 0}
-.story-picker{display:grid;gap:4px;max-width:560px;margin-top:6px}
-.story-picker input{width:100%}
-.story-admin ul.story-picks{list-style:none;padding:0;margin:0;display:grid;gap:3px;max-height:320px;overflow:auto}
-.story-pick{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;padding:7px 10px;
-  border:1px solid var(--line);border-radius:8px;background:var(--panel-2);color:inherit;font:inherit;cursor:pointer}
-.story-pick:hover,.story-pick:focus-visible{border-color:#ffd27a;outline:none}
-.story-pick small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res-note.story-unlock.is-miss{color:#ffb0b0}
+.story-intro.story-log{max-width:min(92vw,620px)}
+.story-log ol{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px;max-height:60vh;overflow:auto;white-space:pre-line}
+.story-log b{color:#ffd27a;margin-right:4px}
+/* ストーリーのトップ */
+.story-home{display:grid;gap:16px;max-width:900px;margin:0 auto}
+.story-head{padding:22px 20px;border-radius:16px;border:1px solid var(--line-2);
+  background:radial-gradient(120% 140% at 0% 0%,rgba(255,143,189,.28),transparent 60%),radial-gradient(120% 140% at 100% 100%,rgba(130,110,255,.25),transparent 60%),var(--panel)}
+.story-head h2{margin:0 0 6px;font-size:26px;letter-spacing:.08em}
+.story-head p{margin:0;color:var(--mute)}
+.story-head .story-admin-note{margin-top:8px;color:var(--don);font-weight:700}
+.story-cast-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.story-cast{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);border-left:4px solid var(--who)}
+.story-cast b{color:color-mix(in srgb,var(--who) 55%,var(--washi))}
+.story-cast p{margin:2px 0 0;font-size:12.5px;color:var(--mute)}
+.story-face{flex:none;width:58px;height:58px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.06)}
+.story-face .story-svg svg,.story-face img{width:100%;height:auto;display:block;transform:translateY(-6%) scale(1.5);transform-origin:50% 20%}
+.story-chapter h3{margin:0 0 8px;font-size:17px}
+.story-chapter h3 span{color:var(--c-oni);margin-right:4px}
+.story-stages{display:grid;gap:8px}
+.story-stage{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);
+  background:var(--panel);color:var(--washi);cursor:pointer;font:inherit;transition:border-color .15s,transform .15s}
+.story-stage:hover:not(:disabled),.story-stage:focus-visible{border-color:var(--c-oni);transform:translateY(-1px);outline:none}
+.story-stage.is-locked{opacity:.55;cursor:not-allowed}
+.story-stage .no{flex:none;min-width:48px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--c-oni) 18%,transparent);color:var(--c-oni);font-weight:900;text-align:center}
+.story-stage.is-done .no{background:color-mix(in srgb,var(--pass) 20%,transparent);color:var(--pass)}
+.story-stage .nm{flex:1;display:grid;gap:2px}
+.story-stage .nm small{color:var(--mute);font-size:12px}
+.story-stage .boss{font-size:11px;font-weight:900;color:var(--danger);border:1px solid currentColor;border-radius:6px;padding:1px 6px}
+.story-stage .st{font-size:18px}
+.story-memories{margin:0;padding-left:1.4em;display:grid;gap:6px}
+.story-memories small{color:var(--c-oni);margin-right:8px;font-weight:700}
+/* ストーリーの再生画面 */
+body.story-open{overflow:hidden}
+.sp{--washi:#f2ecdc;--mute:#c4bcd8;--line:rgba(255,255,255,.18);position:fixed;inset:0;z-index:300;overflow:hidden;overflow:clip;color:#fff;user-select:none;cursor:pointer;background:#05030a;font-family:inherit}
+.sp-bg{position:absolute;inset:-4%;transition:background 1.2s ease,filter 1.2s ease}
+.sp-bg::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,transparent 30%,rgba(0,0,0,.55));pointer-events:none}
+.sp[data-bg=dawn] .sp-bg{background:linear-gradient(#2b3b78 0%,#d57ba0 55%,#ffd2a1 100%)}
+.sp[data-bg=night] .sp-bg{background:radial-gradient(2px 2px at 20% 20%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 70% 30%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 40% 12%,#fff 50%,transparent),radial-gradient(2px 2px at 85% 18%,#fff 50%,transparent),linear-gradient(#070b24,#1b1640 70%,#2c1d4a)}
+.sp[data-bg=void] .sp-bg{background:radial-gradient(circle at 50% 55%,rgba(150,120,255,.25),transparent 45%),radial-gradient(circle at 30% 30%,rgba(255,143,189,.12),transparent 35%),#07040f;animation:spVoid 9s ease-in-out infinite alternate}
+.sp[data-bg=flower] .sp-bg{background:radial-gradient(8px 8px at 15% 70%,#ffd1e6 40%,transparent 60%),radial-gradient(6px 6px at 35% 82%,#fff 40%,transparent 60%),radial-gradient(9px 9px at 62% 76%,#ffb3d4 40%,transparent 60%),radial-gradient(7px 7px at 82% 86%,#ffe9a8 40%,transparent 60%),linear-gradient(#9fd6ff 0%,#ffe3f0 55%,#9bd58a 62%,#5fae63 100%)}
+.sp[data-bg=room] .sp-bg{background:radial-gradient(circle at 75% 25%,rgba(255,236,190,.65),transparent 35%),linear-gradient(90deg,transparent 64%,rgba(255,255,255,.08) 64% 66%,transparent 66%),linear-gradient(#f3d9bf 0%,#e3b998 62%,#a8775a 62%,#8b5f46 100%)}
+.sp[data-bg=dusk] .sp-bg{background:linear-gradient(#3a2459 0%,#c2557a 45%,#ff9e6b 70%,#3b2440 70.5%,#1e1426 100%)}
+.sp[data-bg=sea] .sp-bg{background:radial-gradient(60px 60px at 78% 30%,#fff7d6 30%,transparent 70%),linear-gradient(#7cc8ff 0%,#c9ecff 50%,#3c9be0 50.3%,#1c5fa8 100%);animation:spSea 6s ease-in-out infinite alternate}
+@keyframes spVoid{to{filter:hue-rotate(30deg) brightness(1.15)}}
+@keyframes spSea{to{filter:brightness(1.08) saturate(1.1)}}
+.sp-cast{position:absolute;left:0;right:0;bottom:0;height:86%;display:flex;justify-content:center;align-items:flex-end;gap:4vw;pointer-events:none}
+.sp-actor{height:100%;aspect-ratio:2/3;max-width:44vw;display:flex;align-items:flex-end;filter:brightness(.55) saturate(.8);transform:translateY(2%);transition:filter .3s,transform .3s;animation:spIn .45s ease}
+.sp-actor.is-talking{filter:none;transform:none}
+.sp-actor .story-svg,.sp-actor img{width:100%;height:100%;display:block}
+.sp-actor svg{width:100%;height:100%;filter:drop-shadow(0 0 18px color-mix(in srgb,var(--who) 60%,transparent))}
+.sp-actor[data-who=shadow] svg{animation:spFloat 4s ease-in-out infinite}
+@keyframes spIn{from{opacity:0;transform:translateY(6%)}}
+@keyframes spFloat{50%{transform:translateY(-2%)}}
+.sp-box{position:absolute;left:50%;bottom:3vh;transform:translateX(-50%);width:min(94vw,860px);min-height:132px;padding:26px 26px 18px;border-radius:18px;
+  background:linear-gradient(rgba(20,12,34,.86),rgba(12,8,22,.92));border:2px solid rgba(255,214,234,.35);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.sp-name{position:absolute;top:-16px;left:22px;padding:4px 16px;border-radius:999px;background:var(--who);color:#1a0f22;font-weight:900;letter-spacing:.06em}
+.sp-name[hidden]{display:none}
+.sp-text{font-size:clamp(16px,2.3vw,20px);line-height:1.75;white-space:pre-line;min-height:3.5em}
+.sp-text.is-narration{color:#e6dcff;font-style:italic}
+.sp-next{position:absolute;right:20px;bottom:10px;font-size:13px;color:#ffb3d4;animation:spBlink 1s steps(2) infinite}
+.sp.is-typing .sp-next,.sp:has(.sp-panel:not([hidden])) .sp-next{visibility:hidden}
+@keyframes spBlink{50%{opacity:0}}
+.sp-tools{position:absolute;top:12px;right:12px;left:12px;display:flex;gap:6px;align-items:center;z-index:3}
+.sp-tools .btn{background:rgba(10,6,20,.55);color:#fff;border-color:rgba(255,255,255,.35)}
+.sp-where{margin-right:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;font-size:13px;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.4)}
+.sp.is-movie .sp-box,.sp.is-movie .sp-cast{display:none}
+.sp.is-movie .sp-bg{filter:brightness(.35)}
+.sp-movie{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:0 8vw}
+.sp.is-movie::before,.sp.is-movie::after{content:'';position:absolute;left:0;right:0;height:13vh;background:#000;z-index:2}
+.sp.is-movie::before{top:0}.sp.is-movie::after{bottom:0}
+.sp-movie-line{margin:0;font-size:clamp(20px,3.4vw,34px);font-weight:800;letter-spacing:.12em;text-align:center;white-space:pre-line;
+  text-shadow:0 0 18px rgba(255,143,189,.7);animation:spMovie 2.4s ease both}
+@keyframes spMovie{0%{opacity:0;letter-spacing:.4em;filter:blur(6px)}35%{opacity:1;letter-spacing:.12em;filter:none}}
+.sp-panel{position:absolute;inset:0;display:grid;place-items:center;padding:56px 12px 160px;cursor:default;z-index:2}
+.sp-panel[hidden]{display:none}
+.sp-card{width:min(94vw,560px);max-height:100%;overflow:auto;padding:20px;border-radius:18px;background:rgba(18,10,30,.94);border:2px solid #ff8fbd;box-shadow:0 0 40px rgba(255,143,189,.35)}
+.sp-card.is-boss{border-color:#ff4d7a;box-shadow:0 0 50px rgba(255,77,122,.5)}
+.sp-card h3{margin:2px 0 10px;font-size:22px}
+.sp-card p{margin:6px 0}
+.sp-eyebrow{font-size:12px;font-weight:900;letter-spacing:.2em;color:#ffb3d4}
+.sp-card.is-boss .sp-eyebrow{color:#ff4d7a}
+.sp-hints{margin:0 0 8px;padding-left:1.3em;display:grid;gap:6px}
+.sp-hints li.is-new{color:#ffd27a;animation:spIn .4s ease}
+.sp-pick{display:grid;gap:6px;margin-top:10px}
+.sp-pick input{width:100%}
+.sp-songs{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:34vh;overflow:auto}
+.sp-song{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;padding:8px 12px;border-radius:10px;
+  border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer}
+.sp-song:hover,.sp-song:focus-visible{border-color:#ffd27a;outline:none;background:rgba(255,210,122,.08)}
+.sp-song small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-charts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sp-chart{display:grid;gap:2px;padding:10px 16px;border-radius:12px;border:2px solid var(--cc);background:color-mix(in srgb,var(--cc) 18%,transparent);color:inherit;font:inherit;cursor:pointer}
+.sp-chart:hover,.sp-chart:focus-visible{background:color-mix(in srgb,var(--cc) 35%,transparent);outline:none}
+.sp-chart small{font-size:12px;opacity:.85}
+.sp-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
+.sp-flash.fx-flash{animation:spFlash .7s ease}
+.sp.fx-shake{animation:spShake .45s ease}
+.sp.fx-fade .sp-bg,.sp.fx-fade .sp-cast{animation:spFade 1.4s ease}
+@keyframes spFlash{0%{opacity:.9}100%{opacity:0}}
+@keyframes spShake{20%{transform:translate(-10px,4px)}40%{transform:translate(9px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}
+@keyframes spFade{0%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.sp *,.sp{animation:none!important;transition:none!important}}
 </style>
 
 <header class="top">
@@ -1197,7 +1284,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
       <button class="tab" data-tab="load" id="tabbtn-load">読み込み</button>
       <button class="tab" data-tab="settings" id="tabbtn-settings">設定</button>
       <button class="tab" data-tab="editor" id="tabbtn-editor" hidden>エディットモード</button>
-      <button class="tab" data-tab="story" id="tabbtn-story" hidden>ストーリー編集</button>
+      <button class="tab" data-tab="story" id="tabbtn-story" hidden>ストーリー</button>
     </nav>
     <button class="btn ghost" id="guideBtn">遊び方</button>
     <a class="btn ghost" href="db/" title="ネタバレを含む公開データベース">譜面DB</a>
@@ -1379,7 +1466,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
   </section>
 
   <section class="pane" id="tab-editor" hidden></section>
-  <section class="pane" id="tab-story" hidden><div class="story-admin" id="storyAdmin"></div></section>
+  <section class="pane" id="tab-story" hidden><div class="story-home" id="storyHome"></div></section>
   <section class="pane" id="tab-settings" hidden>
     <div>
       <div class="eyebrow">SETTINGS</div>
@@ -1471,7 +1558,7 @@ main:has(#tab-dan:not([hidden])){max-width:1520px}
 <script src="content/fonts/murecho-glyphs.js"></script>
 <script src="beatmap.js?v=roll-seal-edge"></script>
 <script src="dan-dojo.js?v=1"></script>
-<script src="story.js?v=1"></script>
+<script src="story.js?v=story-mode"></script>
 <script src="difficulty.js?v=inserted-16ths"></script>
 <script src="restricted-songs.js?v=admin"></script>
 <script src="multiplayer-rules.js?v=roll-seal-both"></script>
@@ -1811,77 +1898,34 @@ async function adoptPublishedMonthlyDans(){
 }
 function refreshMonthlyDans(){
   Lib.monthlyPeriod=monthlyPeriod();Lib.monthlyDirty=false;
-  // ストーリー中は段位道場を開いて課題曲を読み込むまで、保存した課題曲を変えない。
-  if(storyOn()&&!storyAdmin()&&!Lib.danSongsReady){Lib.dans=Lib.dans.filter(d=>d.src!=='monthly');return;}
   const fresh=monthlyDans(Lib.charts,Lib.monthlyPeriod);
   // 読み込み途中の一時的な選曲は保存しない。
   const dans=libraryBooting?fresh:fixedMonthlyDans(Lib.monthlyPeriod,fresh);
   Lib.dans=Lib.dans.filter(d=>d.src!=='monthly').concat(dans);
 }
-/* ---------- ストーリー：進行・チュートリアル・必要な曲の読み込み ---------- */
+/* ---------- ストーリーモード：進行 ---------- */
+// 進行は kt.story2 に保存する。管理者として表示している間は保存せず、その場かぎりで進める。
+let storyAdminProgress=null;
 function saveStoryProgress(progress){
-  store.set('kt.story',progress);refreshStoryState();buildDans();
+  if(storyAdmin())storyAdminProgress=progress;else store.set('kt.story2',progress);
+  const before=[...storyState.locked].join('\n');
+  refreshStoryState();
+  if([...storyState.locked].join('\n')!==before){resolveAll();refreshAll();}
 }
-function songTitleOf(key){return Lib.sets.find(set=>set.key===key)?.title||Lib.publicTitles?.get(key)||'新しい曲';}
-// 新しく解禁した曲を取得して、リザルトに出す一文を返す。
-function afterStoryUnlock(newly){
-  if(!newly.length)return null;
-  const text='解禁：'+newly.map(key=>`「${songTitleOf(key)}」`).join('');
-  toast(text);loadRepositorySongs().then(()=>refreshAll());
-  return text;
+function storyStageById(id){return Story.stagesOf(storyState.config).find(item=>item.stage.id===id)||null;}
+function storySet(key){return Lib.sets.find(set=>set.key===key)||null;}
+function storyChartFor(part,set){
+  if(!set)return null;
+  const charts=set.charts.filter(c=>c.course!=='sealed');
+  return part.version?charts.find(c=>c.meta.version===part.version)||charts[0]||null:null;
 }
-function storyCleared(key){
-  const {progress,newly}=Story.afterClear(storyState.config,storyState.progress,key);
-  if(progress===storyState.progress)return null;
-  saveStoryProgress(progress);return afterStoryUnlock(newly);
-}
-function completeTutorial(){
-  const {progress,newly}=Story.finishTutorial(storyState.config,storyState.progress);
-  saveStoryProgress(progress);
-  return 'チュートリアル完了！'+(afterStoryUnlock(newly)?' '+newly.map(key=>`「${songTitleOf(key)}」`).join('')+'が遊べるようになりました':'');
-}
-// 未解禁の曲の成績をポテンシャルに数えるための★と、解禁表示用の曲名（公開データ）。
-async function loadPublicSongInfo(){
-  if(!storyOn()||Lib.publicLevels)return;
-  try{
-    const response=await fetch('db/api/v1/songs.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
-    if(!response.ok)return;
-    const data=await response.json(),levels=new Map(),titles=new Map();
-    for(const song of data.songs||[]){titles.set(song.key,song.title);for(const c of song.charts||[])if(c.uid&&c.level)levels.set(c.uid,c.level);}
-    Lib.publicLevels=levels;Lib.publicTitles=titles;renderPotential();
-  }catch(e){}
-}
-// 段位道場（課題曲）と鬼レンチャン（全曲）の曲は、未解禁でもその機能の中でだけ使えるよう取得する。
-async function ensureStorySongs(kind){
-  if(!storyOn()||storyAdmin())return true;
-  try{
-    let paths=[];
-    if(kind==='all')paths=(await repositoryIndex()).manifest.songs;
-    else{
-      const response=await fetch('db/api/v1/dans.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      const data=await response.json();
-      for(const dan of [...(data.monthly?.dans||[]),...(data.kasane||[])])for(const song of dan.songs||[])if(song?.path)paths.push(song.path);
-    }
-    for(const path of paths)storyExtraPaths.add(path);
-    while(repositoryLoading)await wait(200);
-    await loadRepositorySongs();
-    Lib.danSongsReady=true;if(kind==='all')Lib.allSongsReady=true;
-    Lib.monthlyDirty=true;buildDans();
-    return true;
-  }catch(error){toast('曲を読み込めませんでした：'+error.message,'err');return false;}
-}
-function loadDanSongs(){
-  if(!storyOn()||storyAdmin()||Lib.danSongsReady||Lib.danSongsLoading)return;
-  Lib.danSongsLoading=true;
-  ensureStorySongs('dan').finally(()=>{Lib.danSongsLoading=false;renderDans();renderTitleStat();});
+// 曲のパートをクリアした。ボス曲なら通常プレイで遊べるようになる。
+function storyPartCleared(run){
+  const item=storyStageById(run.stageId);if(!item)return;
+  saveStoryProgress(Story.complete(storyState.progress,item.stage,run.index));
+  if(run.boss)toast(`「${storySet(run.key)?.title||'ボス曲'}」が通常プレイで遊べるようになりました`);
 }
 let tutorialRun=null;
-function tutorialChart(){
-  const tutorial=storyState.config?.tutorial;if(!tutorial)return null;
-  const set=Lib.sets.find(item=>item.key===tutorial.song);if(!set)return null;
-  return set.charts.find(c=>c.meta.version===tutorial.version)||set.charts.find(c=>c.course==='easy')||set.charts.find(c=>c.course!=='sealed')||null;
-}
 // 最初に出てくるドン・カッ・連打・風船の少し前から、叩き方の説明を出す。
 function tutorialCaptions(chart){
   const keys=(a,b)=>UI.touch?'':`（${keyLabel(S.keys[a])}・${keyLabel(S.keys[b])} キー）`;
@@ -1902,104 +1946,305 @@ function tutorialLoop(){
   run.el.hidden=!caption;if(caption&&run.el.textContent!==caption.text)run.el.textContent=caption.text;
   requestAnimationFrame(tutorialLoop);
 }
-// チュートリアルが終わるまでは、チュートリアル曲をどこから遊んでも説明を出し、終われば完了にする。
+// ストーリーのチュートリアル曲を遊ぶときだけ、叩き方の説明を出す。
 function prepareTutorial(chart){
-  if(!storyOn()||storyAdmin()||storyState.progress.tutorial||chart!==tutorialChart())return false;
+  if(!UI.storyRun?.tutorial||UI.storyRun.key!==chart.set.key)return false;
   let caption=$('#tutorialCaption');
   if(!caption){caption=el('div',{class:'tutorial-caption',id:'tutorialCaption',role:'status','aria-live':'polite',hidden:true});$('#stage').append(caption);}
   tutorialRun={chart,captions:tutorialCaptions(chart),el:caption};
   return true;
 }
-async function startTutorial(){
-  const chart=tutorialChart();if(!chart){toast('チュートリアル曲が見つかりません','err');return;}
-  UI.gesture=true;await startNormal(chart);
-}
+// 初めて開いた人に、序章（チュートリアル）から始めるストーリーモードを案内する。
 function maybeOfferTutorial(){
-  if(!storyOn()||storyAdmin()||storyState.progress.tutorial||UI.tutorialOffered||libraryBooting||titleOpen()||!$('#stage').hidden)return;
-  const chart=tutorialChart();if(!chart)return;
-  UI.tutorialOffered=true;
+  if(!storyOn()||storyAdmin()||store.get('kt.storyOffered',false)||storyState.progress.done.length||UI.tutorialOffered||
+    libraryBooting||titleOpen()||!$('#stage').hidden)return;
+  const first=Story.stagesOf(storyState.config)[0];if(!first)return;
+  UI.tutorialOffered=true;store.set('kt.storyOffered',true);
   const close=()=>{dialog.close();dialog.remove();};
   const dialog=el('dialog',{class:'story-intro'},el('h2',null,'ようこそ、重ね太鼓へ！'),
-    el('p',null,`まずはチュートリアル「${chart.set.title}」で、ドン・カッ・連打の叩き方を覚えましょう。曲をクリアするたびに、遊べる曲が増えていきます。`),
+    el('p',null,'キオクを失った女の子「シェリア」と、オトでキオクを取り戻していく「ストーリーモード」があります。序章では、ドン・カッ・連打の叩き方も覚えられます。'),
+    el('p',{class:'muted'},'ストーリーに出てくる曲も、曲選択からいつでも遊べます。'),
     el('div',{class:'ov-btns'},
-      el('button',{class:'btn primary',onclick:()=>{close();startTutorial();}},'チュートリアルを始める'),
-      el('button',{class:'btn',onclick:()=>{close();const note=completeTutorial();if(note)toast(note);refreshAll();}},'スキップ')));
+      el('button',{class:'btn primary',onclick:()=>{close();setTab('story');openStoryStage(first.stage.id);}},'ストーリーを始める'),
+      el('button',{class:'btn',onclick:close},'あとで')));
   document.body.append(dialog);dialog.showModal();
 }
-/* ---------- ストーリー編集（管理者・編集モード） ---------- */
-let storyEdit=null,storyPickerFocus=null;
-const storyPickerQueries=new Map();
-function renderStoryAdmin(){
-  const box=$('#storyAdmin');if(!box||$('#tab-story').hidden)return;
-  if(!storyEdit)storyEdit=structuredClone(storyState.config||Story.DEFAULT);
-  const edit=storyEdit;edit.tutorial??={song:'',version:''};
-  const sets=Lib.sets.filter(set=>set.repoPath&&!set.demo).sort((a,b)=>a.title.localeCompare(b.title,'ja'));
-  const title=key=>sets.find(set=>set.key===key)?.title||songTitleOf(key);
-  const redraw=()=>renderStoryAdmin();
-  // 曲名・アーティストで絞り込んで選ぶ。追加後も同じ検索欄にカーソルを戻し、続けて入れられるようにする。
-  const placeOf=key=>[edit.tutorial.song===key?'チュートリアル':'',edit.defaults.includes(key)?'デフォルト':'',
-    ...edit.chapters.filter(chapter=>chapter.songs.includes(key)).map(chapter=>chapter.name)].filter(Boolean).join('・');
-  const songPicker=(label,onpick,id)=>{
-    const input=el('input',{type:'search',placeholder:'曲名・アーティストで検索','aria-label':label+'（曲を検索）','data-picker':id,
-      value:storyPickerQueries.get(id)||''});
-    const results=el('ul',{class:'story-picks'});
-    const pick=key=>{onpick(key);storyPickerQueries.delete(id);storyPickerFocus=id;redraw();};
-    const show=()=>{
-      const query=norm(input.value);storyPickerQueries.set(id,input.value);
-      const found=query?sets.filter(set=>norm(set.title+' '+(set.artist||'')+' '+set.file).includes(query)).slice(0,12):[];
-      results.replaceChildren(...found.map(set=>{const place=placeOf(set.key);
-        return el('li',null,el('button',{type:'button',class:'story-pick',onclick:()=>pick(set.key)},
-          el('b',null,set.title),el('small',null,[set.artist,place?`（${place}）`:''].filter(Boolean).join(' ')))); }));
-      if(query&&!found.length)results.append(el('li',{class:'muted'},'見つかりません'));
-    };
-    input.addEventListener('input',show);
-    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('.story-pick')?.click();}});
-    show();
-    return el('div',{class:'story-picker'},el('span',{class:'muted'},label),input,results);
-  };
-  const songList=(list,{boss=false}={})=>el('ol',null,list.map((key,i)=>el('li',null,
-    el('span',null,title(key)),boss&&i===list.length-1&&list.length>1?el('span',{class:'boss'},'ボス'):null,
-    el('button',{class:'btn small',type:'button','aria-label':'上へ',disabled:i===0,onclick:()=>{[list[i-1],list[i]]=[list[i],list[i-1]];redraw();}},'▲'),
-    el('button',{class:'btn small',type:'button','aria-label':'下へ',disabled:i===list.length-1,onclick:()=>{[list[i+1],list[i]]=[list[i],list[i+1]];redraw();}},'▼'),
-    el('button',{class:'btn small ghost',type:'button','aria-label':'外す',onclick:()=>{list.splice(i,1);redraw();}},'✕'))));
-  const tutorialSet=sets.find(set=>set.key===edit.tutorial.song);
-  const tutorialSong=songPicker('チュートリアル曲を変える',key=>{edit.tutorial={song:key,version:''};},'tutorial');
-  const tutorialVersion=el('select',{'aria-label':'チュートリアルの難易度',onchange:e=>{edit.tutorial.version=e.target.value;}},
-    el('option',{value:''},'かんたん（なければ最初の譜面）'),(tutorialSet?.charts||[]).filter(c=>c.course!=='sealed')
-      .map(c=>el('option',{value:c.meta.version,selected:c.meta.version===edit.tutorial.version},`${c.meta.version}（${COURSES[c.course]?.jp||c.course}）`)));
-  const chapters=edit.chapters.map((chapter,i)=>el('section',null,
-    el('div',{class:'row'},el('input',{type:'text',value:chapter.name,maxlength:30,'aria-label':'章の名前',onchange:e=>{chapter.name=e.target.value.trim()||`${i+1}章`;}}),
-      el('button',{class:'btn small',type:'button',disabled:i===0,onclick:()=>{[edit.chapters[i-1],edit.chapters[i]]=[edit.chapters[i],edit.chapters[i-1]];redraw();}},'▲ 章を上へ'),
-      el('button',{class:'btn small ghost',type:'button',onclick:()=>{if(confirm(`「${chapter.name}」を削除しますか？`)){edit.chapters.splice(i,1);redraw();}}},'章を削除')),
-    el('p',{class:'muted'},'上から順に解禁されます。最後の曲（ボス）をクリアすると次の章の1曲目が解禁されます。'),
-    songList(chapter.songs,{boss:true}),songPicker(`${chapter.name}に追加`,key=>{if(!chapter.songs.includes(key))chapter.songs.push(key);},'chapter:'+i)));
-  const download=()=>{
-    const url=URL.createObjectURL(new Blob([JSON.stringify(Story.parse(edit),null,2)],{type:'application/json'}));
-    const link=el('a',{href:url,download:'story.json'});link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
-  const tryHere=()=>{store.set('kt.storyDraft',Story.parse(edit));refreshStoryState();buildDans();refreshAll();loadRepositorySongs();toast('このブラウザでストーリー設定を試しています');};
-  const stopTrying=()=>{try{localStorage.removeItem('kt.storyDraft');}catch(e){}refreshStoryState();storyEdit=null;buildDans();refreshAll();toast('共有のストーリー設定に戻しました');};
-  const progress=storyState.progress;
+
+/* ---------- ストーリーモード：画面 ---------- */
+function renderStoryHome(){
+  const box=$('#storyHome');if(!box||$('#tab-story').hidden)return;
+  const config=storyState.config;
+  if(!config){box.replaceChildren(el('div',{class:'empty'},libraryBooting?'ストーリーを読み込み中…':'ストーリーはまだありません。'));return;}
+  const progress=storyState.progress,admin=storyAdmin();
+  const cast=Object.entries(config.characters).map(([id,c])=>el('li',{class:'story-cast',style:`--who:${c.color}`},
+    el('div',{class:'story-face'},storyPortrait(id)),
+    el('div',null,el('b',null,c.full),c.about?el('p',null,c.about):null)));
+  const chapters=config.chapters.map(chapter=>el('section',{class:'story-chapter'},
+    el('h3',null,el('span',null,chapter.name),chapter.title?' '+chapter.title:''),
+    el('div',{class:'story-stages'},chapter.stages.map(stage=>{
+      const open=admin||Story.stageOpen(config,progress,stage),done=Story.stageDone(progress,stage);
+      const songs=stage.parts.filter(Story.isPlayable).length,cleared=stage.parts.filter((p,i)=>Story.isPlayable(p)&&progress.done.includes(Story.partId(stage,i))).length;
+      const boss=stage.parts.some(p=>p.type==='boss');
+      return el('button',{class:'story-stage'+(done?' is-done':'')+(open?'':' is-locked'),type:'button',disabled:!open,
+        onclick:()=>openStoryStage(stage.id)},
+        el('span',{class:'no'},stage.id==='0'?'序':stage.id),
+        el('span',{class:'nm'},el('b',null,stage.title||chapter.name),
+          el('small',null,!open?'前のステージをクリアすると始まります':done?'クリア済み（もう一度読めます）':`キオク ${cleared} / ${songs}`)),
+        boss?el('span',{class:'boss'},'BOSS'):null,
+        el('span',{class:'st'},!open?'🔒':done?'✓':'▶'));
+    }))));
+  const memories=Story.memories(config,progress);
   box.replaceChildren(
-    el('section',null,el('h3',null,'状態'),
-      el('p',null,`共有設定（content/story.json）：${repoStory?'あり（ストーリー有効）':'なし（ストーリーは無効で全曲が遊べます）'}`),
-      el('p',null,`このブラウザの試用設定：${storyState.draft?'使用中':'なし'}`),
-      el('p',{class:'muted'},`このブラウザの進行：チュートリアル${progress.tutorial?'完了':'未完了'}・解禁 ${storyState.keys.size}曲・クリア ${progress.cleared.length}曲`),
-      el('div',{class:'row'},
-        el('button',{class:'btn primary',type:'button',onclick:download},'story.json を書き出す'),
-        el('button',{class:'btn',type:'button',onclick:tryHere},'このブラウザで試す'),
-        storyState.draft?el('button',{class:'btn ghost',type:'button',onclick:stopTrying},'試用をやめる'):null,
-        el('button',{class:'btn ghost',type:'button',onclick:()=>{storyEdit=null;redraw();}},'編集を取り消す'),
-        el('button',{class:'btn ghost',type:'button',onclick:()=>{if(confirm('このブラウザのストーリー進行をリセットしますか？（成績は消えません）')){try{localStorage.removeItem('kt.story');}catch(e){}refreshStoryState();UI.tutorialOffered=false;buildDans();refreshAll();toast('進行をリセットしました');}}},'進行をリセット')),
-      el('p',{class:'muted'},'書き出した story.json を content/ に置いてコミットすると、全員に反映されます。管理者として表示している間は、未解禁の曲も遊べますが成績は記録されません。')),
-    el('section',null,el('h3',null,'チュートリアル'),el('p',null,'現在：',el('b',null,edit.tutorial.song?title(edit.tutorial.song):'未設定')),
-      el('div',{class:'row'},tutorialVersion),tutorialSong,
-      el('p',{class:'muted'},'初めて開いた人に最初に遊んでもらう曲です。ドン・カッ・連打の説明が自動で入ります。')),
-    el('section',null,el('h3',null,'デフォルト曲'),el('p',{class:'muted'},'チュートリアルが終わると最初から遊べる曲です。'),
-      songList(edit.defaults),songPicker('デフォルト曲に追加',key=>{if(!edit.defaults.includes(key))edit.defaults.push(key);},'defaults')),
+    el('header',{class:'story-head'},el('h2',null,config.title),
+      el('p',null,'シェリアが思い出しかけていることをヒントに、曲をえらんで演奏しよう。ノルマクリアでキオクが戻ります。'),
+      admin?el('p',{class:'story-admin-note'},'管理者として表示中：すべてのステージを開けます。ストーリーの進行は保存されません。'):null),
+    el('ul',{class:'story-cast-list'},cast),
     ...chapters,
-    el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:()=>{edit.chapters.push({name:`${edit.chapters.length+1}章`,songs:[]});redraw();}},'章を追加')));
-  if(storyPickerFocus){box.querySelector(`[data-picker="${storyPickerFocus}"]`)?.focus({preventScroll:true});storyPickerFocus=null;}
+    el('section',{class:'story-chapter'},el('h3',null,'取り戻したキオク'),
+      memories.length?el('ol',{class:'story-memories'},memories.map(m=>el('li',null,el('small',null,m.stage.id==='0'?'序章':m.stage.id),m.text))):
+        el('p',{class:'muted'},'まだ何も思い出せていない……。')),
+    el('p',{class:'muted'},'ストーリーの曲は、ストーリーの外でも曲選択からいつでも遊べます（ボス曲だけは、ストーリーでクリアすると遊べるようになります）。'));
+}
+
+// 立ち絵。画像が指定されていなければ、シルエット風のイラストを描く。
+let storySvgId=0;
+function storyPortrait(id){
+  const c=storyState.config?.characters?.[id],n='sp'+(++storySvgId);
+  if(c?.image)return el('img',{src:c.image,alt:c.name});
+  const span=el('span',{class:'story-svg'});
+  span.innerHTML=id==='shadow'?`<svg viewBox="0 0 200 300" aria-hidden="true"><defs><radialGradient id="${n}spEye"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ff4d7a"/><stop offset="1" stop-color="#ff4d7a" stop-opacity="0"/></radialGradient><linearGradient id="${n}spCloak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a5c"/><stop offset="1" stop-color="#0d0818"/></linearGradient></defs>
+<path d="M100 18C58 18 40 62 38 110 34 170 20 230 6 300h188c-14-70-28-130-32-190C160 62 142 18 100 18z" fill="url(#${n}spCloak)"/>
+<path d="M100 44c-30 0-46 30-46 62 0 30 18 52 46 52s46-22 46-52c0-32-16-62-46-62z" fill="#06030c"/>
+<circle cx="82" cy="104" r="11" fill="url(#${n}spEye)"/><circle cx="118" cy="104" r="11" fill="url(#${n}spEye)"/>
+<path d="M70 300c10-60 18-100 30-120 12 20 20 60 30 120" fill="#140c24" opacity=".8"/></svg>`
+  :`<svg viewBox="0 0 200 300" aria-hidden="true"><defs><linearGradient id="${n}spHair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc2dc"/><stop offset="1" stop-color="#f27aae"/></linearGradient><linearGradient id="${n}spDress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffafd"/><stop offset="1" stop-color="#ffd6e8"/></linearGradient></defs>
+<ellipse cx="44" cy="150" rx="22" ry="62" transform="rotate(14 44 150)" fill="url(#${n}spHair)"/><ellipse cx="156" cy="150" rx="22" ry="62" transform="rotate(-14 156 150)" fill="url(#${n}spHair)"/>
+<path d="M62 168h76l26 132H36z" fill="url(#${n}spDress)" stroke="#f3a8c8" stroke-width="3"/><path d="M76 168l24 24 24-24z" fill="#ff8fbd"/>
+<path d="M50 102c0-40 22-64 50-64s50 24 50 64c0 18-4 40-12 54H62c-8-14-12-36-12-54z" fill="url(#${n}spHair)"/>
+<circle cx="100" cy="104" r="44" fill="#ffeee6"/>
+<path d="M56 98c6-34 24-50 44-50s38 16 44 50c-10-14-20-20-30-22-4 10-14 16-28 16 6-4 8-10 8-16-14 4-26 12-38 22z" fill="url(#${n}spHair)"/>
+<ellipse cx="84" cy="110" rx="6" ry="9" fill="#5a2a48"/><ellipse cx="116" cy="110" rx="6" ry="9" fill="#5a2a48"/>
+<circle cx="86" cy="106" r="2.4" fill="#fff"/><circle cx="118" cy="106" r="2.4" fill="#fff"/>
+<ellipse cx="74" cy="124" rx="8" ry="4" fill="#ffb3c8" opacity=".7"/><ellipse cx="126" cy="124" rx="8" ry="4" fill="#ffb3c8" opacity=".7"/>
+<path d="M93 128q7 6 14 0" stroke="#b0476f" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M128 52l20-14 4 22zM128 52l-6-22 22 6z" fill="#ff4f8b"/><circle cx="130" cy="50" r="5" fill="#ff7aa8"/></svg>`;
+  return span;
+}
+
+const SP={el:null,stageId:null,index:0,lines:[],line:-1,mode:null,after:null,typing:null,auto:null,log:[],misses:0,speakers:[]};
+function storyPlayer(){
+  if(SP.el)return SP.el;
+  const root=el('div',{class:'sp',id:'storyPlayer',hidden:true,role:'dialog','aria-label':'ストーリー'},
+    el('div',{class:'sp-bg'}),el('div',{class:'sp-cast'}),
+    el('div',{class:'sp-movie','aria-live':'polite'}),
+    el('div',{class:'sp-panel',hidden:true}),
+    el('div',{class:'sp-box'},el('div',{class:'sp-name'}),el('div',{class:'sp-text','aria-live':'polite'}),el('div',{class:'sp-next'},'▼')),
+    el('div',{class:'sp-tools'},
+      el('span',{class:'sp-where'}),
+      el('button',{class:'btn small ghost',type:'button',onclick:e=>{e.stopPropagation();storyLog();}},'ログ'),
+      el('button',{class:'btn small ghost',type:'button',onclick:e=>{e.stopPropagation();storySkip();}},'スキップ'),
+      el('button',{class:'btn small',type:'button',onclick:e=>{e.stopPropagation();closeStoryPlayer();}},'とじる')),
+    el('div',{class:'sp-flash'}));
+  root.addEventListener('click',e=>{if(e.target.closest('.sp-panel,.sp-tools'))return;storyAdvance();});
+  document.body.append(root);SP.el=root;return root;
+}
+const spq=sel=>SP.el.querySelector(sel);
+function storyBg(bg){if(bg)SP.el.dataset.bg=bg;}
+function storyFx(fx){
+  if(!fx||REDUCED&&fx==='shake')return;
+  const target=fx==='flash'?spq('.sp-flash'):SP.el,cls='fx-'+fx;
+  target.classList.remove(cls);void target.offsetWidth;target.classList.add(cls);
+}
+function openStoryStage(id,opts={}){
+  const item=storyStageById(id);if(!item)return;
+  if(!storyAdmin()&&!Story.stageOpen(storyState.config,storyState.progress,item.stage)){toast('前のステージをクリアすると始まります');return;}
+  stopPreview();storyPlayer().hidden=false;document.body.classList.add('story-open');
+  SP.stageId=id;SP.log=[];SP.misses=0;SP.speakers=[];
+  SP.index=opts.index??Story.resumeAt(storyState.progress,item.stage);
+  spq('.sp-where').textContent=`${item.chapter.name}　${item.stage.id==='0'?'':item.stage.id+' '}${item.stage.title}`;
+  if(opts.lines){playLines(opts.lines,opts.mode||'scene',opts.then);return;}
+  playPart();
+}
+function closeStoryPlayer(){
+  clearTimeout(SP.auto);clearInterval(SP.typing?.timer);SP.typing=null;
+  if(SP.el)SP.el.hidden=true;document.body.classList.remove('story-open');
+  renderStoryHome();
+}
+function storyPart(){const item=storyStageById(SP.stageId);return item?item.stage.parts[SP.index]:null;}
+function playPart(){
+  const item=storyStageById(SP.stageId);if(!item){closeStoryPlayer();return;}
+  const part=item.stage.parts[SP.index];
+  if(!part){finishStoryStage(item);return;}
+  saveStoryProgress(Story.reach(storyState.progress,item.stage,SP.index));
+  SP.misses=0;SP.speakers=[];
+  if(part.type==='scene'||part.type==='movie'){storyBg(part.bg);playLines(part.lines,part.type,()=>{SP.index++;playPart();});return;}
+  showStorySong(part);
+}
+function playLines(lines,mode,then){
+  clearTimeout(SP.auto);SP.lines=lines;SP.line=-1;SP.mode=mode;SP.after=then||null;
+  SP.el.classList.toggle('is-movie',mode==='movie');spq('.sp-panel').hidden=true;spq('.sp-movie').replaceChildren();
+  storyAdvance();
+}
+function storyAdvance(){
+  if(SP.mode==='panel')return;
+  const t=SP.typing;
+  if(t){clearInterval(t.timer);t.node.textContent=t.full;SP.typing=null;SP.el.classList.remove('is-typing');return;}
+  clearTimeout(SP.auto);
+  SP.line++;
+  if(SP.line>=SP.lines.length){const then=SP.after;SP.after=null;if(then)then();return;}
+  const line=SP.lines[SP.line];
+  if(SP.mode==='movie')showMovieLine(line);else showSceneLine(line);
+}
+function showMovieLine(line){
+  const box=spq('.sp-movie');box.replaceChildren(el('p',{class:'sp-movie-line'},line.text));
+  SP.log.push({who:null,text:line.text});
+  SP.auto=setTimeout(storyAdvance,Math.max(2400,line.text.length*110));
+}
+function showSceneLine(line){
+  storyBg(line.bg);storyFx(line.fx);
+  const chars=storyState.config.characters,c=line.who?chars[line.who]:null;
+  if(line.who&&!SP.speakers.includes(line.who))SP.speakers=[...SP.speakers,line.who].slice(-2);
+  spq('.sp-cast').replaceChildren(...SP.speakers.map(id=>el('div',{class:'sp-actor'+(id===line.who?' is-talking':''),'data-who':id,
+    style:`--who:${chars[id]?.color||'#fff'}`},storyPortrait(id))));
+  const name=spq('.sp-name');name.hidden=!c;name.textContent=c?.name||'';name.style.setProperty('--who',c?.color||'#fff');
+  const text=spq('.sp-text');text.classList.toggle('is-narration',!c);
+  SP.log.push({who:c?.name||null,text:line.text});
+  if(REDUCED){text.textContent=line.text;return;}
+  let shown=0;text.textContent='';SP.el.classList.add('is-typing');
+  SP.typing={full:line.text,node:text,timer:setInterval(()=>{shown+=1;text.textContent=line.text.slice(0,shown);
+    if(shown>=line.text.length){clearInterval(SP.typing.timer);SP.typing=null;SP.el.classList.remove('is-typing');}},32)};
+}
+// 次の曲（なければステージの終わり）まで会話を飛ばす。曲をえらぶ画面では何もしない。
+function storySkip(){
+  const item=storyStageById(SP.stageId);if(!item||SP.mode==='panel')return;
+  clearTimeout(SP.auto);clearInterval(SP.typing?.timer);SP.typing=null;SP.el.classList.remove('is-typing');
+  const part=storyPart();
+  if(SP.after&&part&&Story.isPlayable(part)){const then=SP.after;SP.after=null;then();return;}
+  let i=SP.index+1;
+  while(i<item.stage.parts.length&&!Story.isPlayable(item.stage.parts[i]))i++;
+  SP.index=i;playPart();
+}
+function storyLog(){
+  const close=()=>{dialog.close();dialog.remove();};
+  const dialog=el('dialog',{class:'story-intro story-log'},el('h2',null,'これまでの会話'),
+    el('ol',null,SP.log.map(entry=>el('li',null,entry.who?el('b',null,entry.who+'：'):null,entry.text))),
+    el('div',{class:'ov-btns'},el('button',{class:'btn primary',onclick:close},'とじる')));
+  document.body.append(dialog);dialog.showModal();dialog.querySelector('ol').lastElementChild?.scrollIntoView({block:'end'});
+}
+function storySay(line){SP.mode='scene-inline';showSceneLine(line);SP.mode='panel';}
+
+// 曲のパート。道中の曲はヒントから曲を当て、ボス曲と決まった曲はそのまま難易度をえらぶ。
+function showStorySong(part){
+  SP.mode='panel';SP.el.classList.remove('is-movie');spq('.sp-movie').replaceChildren();
+  const panel=spq('.sp-panel');panel.hidden=false;
+  if(part.given){
+    const set=storySet(part.song);
+    if(part.found.length&&!SP.foundShown){SP.foundShown=true;panel.hidden=true;playLines(part.found,'scene',()=>showStorySong(part));return;}
+    SP.foundShown=false;
+    storyChooser(part,set);return;
+  }
+  const hints=part.hints.slice(0,Math.min(part.hints.length,1+SP.misses));
+  panel.replaceChildren(el('div',{class:'sp-card'},
+    el('div',{class:'sp-eyebrow'},'キオクのカケラ'),el('h3',null,part.title||'このキオクに合うオトは？'),
+    el('ul',{class:'sp-hints'},hints.map((h,i)=>el('li',{class:i===hints.length-1&&SP.misses?'is-new':''},h))),
+    hints.length<part.hints.length?el('p',{class:'muted'},'まちがえるたびに、シェリアがもう少し思い出します。'):null,
+    el('div',{class:'sp-pick'},
+      el('input',{type:'search',placeholder:'曲名で検索','aria-label':'曲名で検索',oninput:e=>storyPickList(part,e.target.value),
+        onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();panel.querySelector('.sp-song')?.click();}}}),
+      el('ul',{class:'sp-songs'}))));
+  storyPickList(part,'');
+}
+function storyCandidates(){
+  return Lib.sets.filter(set=>!set.demo&&showSet(set)&&!Lib.excludedSets.has(set)).sort((a,b)=>a.title.localeCompare(b.title,'ja'));
+}
+function storyPickList(part,query){
+  const list=spq('.sp-songs');if(!list)return;
+  const q=norm(query);
+  list.replaceChildren(...storyCandidates().filter(set=>!q||norm(set.title).includes(q)||norm(set.artist||'').includes(q)).map(set=>
+    el('li',null,el('button',{type:'button',class:'sp-song',onclick:()=>storyPick(part,set)},el('b',null,set.title),el('small',null,set.artist||'')))));
+}
+const STORY_WRONG=['うーん……このオトじゃないみたい。なんにも響いてこないや。','ちがう気がする……。もう一回、ヒントを思い出してみて！',
+  'このオトもすてきだけど……わたしのキオクとは、ちょっと色がちがうかも。'];
+function storyPick(part,set){
+  if(set.key!==part.song){
+    SP.misses++;
+    storySay(part.wrong[set.key]||{who:'sheria',text:STORY_WRONG[(SP.misses-1)%STORY_WRONG.length]});
+    const query=spq('.sp-pick input')?.value||'';showStorySong(part);
+    const input=spq('.sp-pick input');if(input){input.value=query;storyPickList(part,query);}
+    return;
+  }
+  spq('.sp-panel').hidden=true;
+  playLines(part.found.length?part.found:[{who:'sheria',text:'このオト……！　うん、きっとこれだよ！'}],'scene',()=>storyChooser(part,set));
+}
+function storyChooser(part,set){
+  SP.mode='panel';const panel=spq('.sp-panel');panel.hidden=false;
+  const boss=part.type==='boss',fixed=storyChartFor(part,set);
+  const charts=!set?[]:fixed?[fixed]:set.charts.filter(c=>c.course!=='sealed');
+  const rule=boss?'ハードモード：ライフ100から始まり、可で2、不可で20減ります。ライフを残して完走するとクリアです。':
+    part.need.maxBad!=null?`ノルマクリア（不可${part.need.maxBad}個以下）でキオクが戻ります。`:'ノルマクリアでキオクが戻ります。';
+  panel.replaceChildren(el('div',{class:'sp-card'+(boss?' is-boss':'')},
+    el('div',{class:'sp-eyebrow'},boss?'BOSS':part.given?'演奏する曲':'見つけた！'),
+    el('h3',null,set?.title||'曲が見つかりません'),
+    el('p',null,rule),
+    charts.length?el('div',{class:'sp-charts'},charts.map(c=>{const C=COURSES[c.course]||COURSES.oni;
+      return el('button',{type:'button',class:'sp-chart',style:`--cc:${C.color}`,onclick:()=>startStoryPlay(part,c)},
+        el('b',null,c.meta.version),el('small',null,C.jp+' '+levelText(c)));})):
+      el('p',{class:'muted'},'この曲はまだ読み込まれていません。「読み込み」から曲を取得してください。')));
+}
+function startStoryPlay(part,chart){
+  if(libraryBooting||repositoryLoading||libraryImports){toast('曲を読み込み中です。少し待ってから、もう一度えらんでください');return;}
+  UI.storyRun={stageId:SP.stageId,index:SP.index,part,key:chart.set.key,boss:part.type==='boss',tutorial:part.tutorial};
+  clearTimeout(SP.auto);SP.el.hidden=true;document.body.classList.remove('story-open');
+  startNormal(chart);
+}
+// 演奏のあと、ストーリーに戻る。クリアしたらキオクを見せて次へ、だめならもう一度。
+function resumeStoryAfterPlay(run,ok){
+  setTab('story');
+  const item=storyStageById(run.stageId);if(!item)return;
+  if(ok){
+    const memory=run.part.memory?[{who:null,text:'取り戻したキオク\n'+run.part.memory}]:[];
+    openStoryStage(run.stageId,{index:run.index,mode:'movie',lines:memory,then:()=>{SP.index=run.index+1;playPart();}});
+    if(memory.length)storyFx('flash');
+  }else{
+    const set=storySet(run.key);
+    openStoryStage(run.stageId,{index:run.index,lines:run.part.miss.length?run.part.miss:[{who:'sheria',text:'あと少しだったのに……！　もう一回、おねがい！'}],
+      then:()=>storyChooser(run.part,set)});
+  }
+}
+function finishStoryStage(item){
+  const list=Story.stagesOf(storyState.config),next=list[list.findIndex(x=>x.stage===item.stage)+1];
+  SP.mode='panel';SP.el.classList.remove('is-movie');
+  const panel=spq('.sp-panel');panel.hidden=false;
+  panel.replaceChildren(el('div',{class:'sp-card'},el('div',{class:'sp-eyebrow'},'STAGE CLEAR'),
+    el('h3',null,`${item.stage.id==='0'?'序章':item.stage.id}　${item.stage.title}`),
+    el('p',null,next?`次のステージ「${next.stage.id} ${next.stage.title}」が始められます。`:'つづきは今後のアップデートで追加されます。おたのしみに！'),
+    el('div',{class:'ov-btns'},
+      next?el('button',{class:'btn primary',type:'button',onclick:()=>openStoryStage(next.stage.id,{index:0})},'次のステージへ'):null,
+      el('button',{class:next?'btn':'btn primary',type:'button',onclick:closeStoryPlayer},'ストーリーのトップへ'))));
+}
+// ストーリーを開いている間は、キー入力を曲選択などに渡さない。
+window.addEventListener('keydown',e=>{
+  if(!SP.el||SP.el.hidden||document.querySelector('dialog[open]'))return;
+  const typing=e.target.closest?.('input,textarea,select');
+  e.stopPropagation();
+  if(typing||(e.target.closest?.('button')&&['Enter',' '].includes(e.key)))return;
+  if(e.key==='Escape'){e.preventDefault();closeStoryPlayer();return;}
+  if(['Enter',' ','ArrowRight'].includes(e.key)||S.keys.includes(e.code)){e.preventDefault();storyAdvance();}
+},true);
+// ボス曲（ハードモード）を終えたとき。封印ハードモードと同じく、この回の成績は記録しない。
+function finishStoryBoss(run){
+  const survived=run.sealLife>0&&!run.auto,story=run.storyBoss;
+  if(survived)storyPartCleared(story);
+  cancelAnimationFrame(rafId);rafId=0;setResultChar(null);
+  const card=$('#resultCard');card.className='ov-card';
+  card.replaceChildren(
+    el('div',{class:'eyebrow'},'BOSS ハードモード'),
+    el('h2',null,survived?'ボス撃破！':run.auto?'オート演奏ではクリアになりません':'挑戦失敗'),
+    el('p',null,`${run.chart.set.title} ／ ${run.chart.meta.version} ・ ライフ ${run.sealLife} / ${SealedRoute.life}`),
+    el('div',{class:'ov-btns'},
+      el('button',{class:'btn primary','data-result-back':true,onclick:()=>{const s=UI.storyRun;closeStage();if(s)resumeStoryAfterPlay(s,survived);}},'ストーリーへ'),
+      survived?null:el('button',{class:'btn',onclick:()=>{$('#result').hidden=true;runSong(run.chart);}},'もう一度')));
+  $('#result').hidden=false;UI.resultAt=performance.now();
 }
 function danForChart(c){return Lib.dans.find(d=>d.src!=='monthly'&&d.songs[2]===c);}
 
@@ -2539,10 +2784,10 @@ window.addEventListener('pagehide',stopMedley);
 window.addEventListener('resize',()=>{if(UI.tab==='medley'&&!document.hidden)drawMedleyTimeline();});
 
 /* ================= 画面: 共通 ================= */
-function setTab(t){if(t==='editor'&&S.noiseEdit!==true)t='settings';if(t==='story'&&!(S.noiseEdit===true&&storyAdmin()))t='settings';
-  if(t==='dan')loadDanSongs();if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t);
+function setTab(t){if(t==='editor'&&S.noiseEdit!==true)t='settings';if(t==='story'&&!storyOn())t='select';
+  if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t);
   for(const id of['select','dan','streak','training','multi','medley','records','load','settings','editor','story'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();}
-function refreshAll(){renderStoryAdmin();renderSongList();renderDetail();renderDans();renderStreak();renderTraining();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
+function refreshAll(){renderStoryHome();renderSongList();renderDetail();renderDans();renderStreak();renderTraining();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
 // ポテンシャル（Arcaea 風）。譜面の定数は ★ の値、スコアは 1,000,000 満点を Arcaea の 10,000,000 換算にして評価する
 // 全良（全特良を含む）のときは、本家と違ってポテンシャルにボーナスを加える
 const ZEN_CROWNS=['zenryo','zentoku'],ZEN_BONUS=.5;
@@ -2559,9 +2804,8 @@ function potentialOf(C,score){
   return Math.max(0,v);}
 // ベスト（曲ごとの最高点、最大30件）と直近（最新30プレイのうち上位10件）を合わせて平均する（件数が足りないときは、ある分だけで割る）
 function calcPotential(){
-  // 読み込んでいない未解禁の曲も、公開データの★で今までどおり数える。
-  const levels=new Map(storyOn()?Lib.publicLevels||[]:[]);
-  for(const c of Lib.charts)if(!Lib.excludedSets.has(c.set)&&(!isStoryLocked(c.set)||!levels.has(c.uid)))levels.set(c.uid,c.level);
+  const levels=new Map();
+  for(const c of Lib.charts)if(!Lib.excludedSets.has(c.set))levels.set(c.uid,c.level);
   const byUid=levels;
   const pot=(uid,score,zen)=>{const level=byUid.get(uid);if(!level)return 0;const v=potentialOf(level,score);return zen&&v>0?v+ZEN_BONUS:v;};
   const best=Object.entries(Lib.best).filter(([uid,b])=>byUid.has(uid)&&b&&b.score>0).map(([u,b])=>pot(u,b.score,!!b.potZen)).sort((a,b)=>b-a).slice(0,30);
@@ -2698,24 +2942,10 @@ function effectiveFolders(){
   }
   if(local)Object.assign(assignments,local.assignments);
   for(const [key,ids] of Object.entries(assignments))assignments[key]=ids.filter(id=>known.has(id));
-  return storyFolders({...base,folders,assignments});
+  return {...base,folders,assignments};
 }
-// ストーリー中は今のフォルダをすべて「プレイ」の中に入れ、「ストーリー」に章ごとのフォルダを置く。
-// これらは表示用の仮想フォルダで、保存と folders.json には含めない（sharedFolders）。
-const STORY_PLAY='story:play',STORY_ROOT='story:root';
+// 以前のストーリー版が保存した仮想フォルダ（story:…）は共有・保存しない。
 const isVirtualFolder=id=>typeof id==='string'&&id.startsWith('story:');
-function storyFolders(data){
-  const config=storyState.config;if(!config)return data;
-  const folders=data.folders.map(f=>f.parent?f:{...f,parent:STORY_PLAY});
-  folders.unshift({id:STORY_PLAY,name:'プレイ',parent:''},{id:STORY_ROOT,name:'ストーリー',parent:''});
-  const assignments={...data.assignments};
-  if(config.tutorial)assignments[config.tutorial.song]=[...(assignments[config.tutorial.song]||[]),STORY_ROOT];
-  config.chapters.forEach((chapter,i)=>{
-    const id='story:chapter:'+i;folders.push({id,name:chapter.name,parent:STORY_ROOT});
-    for(const key of chapter.songs)assignments[key]=[...(assignments[key]||[]),id];
-  });
-  return {...data,folders,assignments};
-}
 function sharedFolders(data){
   return {...data,folders:data.folders.filter(f=>!isVirtualFolder(f.id)).map(f=>isVirtualFolder(f.parent)?{...f,parent:''}:f),
     assignments:Object.fromEntries(Object.entries(data.assignments).map(([key,ids])=>[key,ids.filter(id=>!isVirtualFolder(id))]))};
@@ -2728,18 +2958,17 @@ function excludedSet(set,data=effectiveFolders(),ids=RestrictedSongs.folderIds(d
   return (data.assignments[set.key]??set.folderIds??[]).some(id=>ids.has(id));
 }
 /* ================= ストーリー ================= */
-// content/story.json（または管理者がこのブラウザで試している設定）があるときだけ有効。
-// 未解禁の曲は読み込まず、管理者として表示した場合も成績を記録しない（失格曲と同じ扱い）。
-let repoStory=null,storyState={config:null,progress:Story.progressOf(null),keys:new Set()};
-function refreshStoryState(){
-  let draft=null;try{draft=Story.parse(store.get('kt.storyDraft',null));}catch(e){}
-  const config=draft||repoStory,progress=Story.progressOf(store.get('kt.story',null));
-  storyState={config,draft:!!draft,progress,keys:Story.unlocked(config,progress)};
-}
-refreshStoryState();
+// content/story.json があるときだけ有効。道中の曲は最初から遊べ、ボス曲だけストーリーでクリアするまで遊べない。
+let repoStory=null,storyState={config:null,progress:Story.progressOf(null),locked:new Set()};
 const storyOn=()=>!!storyState.config;
 const storyAdmin=()=>RestrictedSongs.visible;
-const isStoryLocked=set=>!!set&&!!set.repoPath&&!set.detached&&storyOn()&&!storyState.keys.has(set.key);
+function refreshStoryState(){
+  const config=repoStory,saved=store.get('kt.story2',null);
+  const progress=Story.progressOf(storyAdmin()?storyAdminProgress??saved:saved);
+  storyState={config,progress,locked:Story.lockedSongs(config,progress)};
+}
+refreshStoryState();
+const isStoryLocked=set=>!!set&&!!set.repoPath&&!set.detached&&storyOn()&&storyState.locked.has(set.key)&&!storyAdmin();
 const isExcluded=set=>!!Lib.excludedSets?.has(set)||isStoryLocked(set);
 const showSet=set=>!isExcluded(set)||RestrictedSongs.visible;
 function preferredSongFolder(set,data){
@@ -2774,12 +3003,6 @@ function folderToolbar(data){
   const bar=$('#folderTools');bar.replaceChildren();
   if(data.folders.length){
     bar.append(el('b',{class:'folder-path'},folderTrail(data,UI.folder)||'曲フォルダ'));
-  }
-  // まだ解禁されていない章を開いたときの案内。
-  const chapter=storyOn()&&typeof UI.folder==='string'&&UI.folder.startsWith('story:chapter:')?Number(UI.folder.slice(14)):null;
-  if(chapter!=null&&!playableSets().some(set=>songInFolder(set,data,UI.folder))){
-    bar.append(el('p',{class:'story-locked-note'},!storyState.progress.tutorial?'ストーリーの一番上のチュートリアル曲を遊ぶと、1章が始まります。':
-      chapter===0?'この章はまだ解禁されていません。':'この章はまだ解禁されていません。前の章の最後の曲（ボス）をクリアすると始まります。'));
   }
   // ストーリーの仮想フォルダは保存しないので、編集の操作は出さない。
   if(!S.noiseEdit||isVirtualFolder(UI.folder))return;
@@ -2850,18 +3073,12 @@ function browseFolders(data){
   if(RestrictedSongs.visible)return data.folders;
   const excluded=RestrictedSongs.folderIds(data.folders);
   const folders=data.folders.filter(folder=>!excluded.has(folder.id));
-  if(!storyOn())return folders;
-  // ストーリー中は、遊べる曲が入っているフォルダ（とその親）だけを出す。解禁するにつれて増えていく。
-  const parentOf=new Map(data.folders.map(folder=>[folder.id,folder.parent]));
-  const filled=new Set([STORY_PLAY,STORY_ROOT,...data.folders.filter(folder=>folder.parent===STORY_ROOT).map(folder=>folder.id)]);
-  for(const set of playableSets())for(const id of data.assignments[set.key]||[])
-    for(let at=id;at&&!filled.has(at);at=parentOf.get(at))filled.add(at);
-  return folders.filter(folder=>filled.has(folder.id));
+  return folders;
 }
 function visibleFolders(data){
   if(!data.folders.length||$('#filter').value.trim())return [];
   const folders=browseFolders(data).filter(f=>f.parent===(UI.folder||''));
-  if((UI.folder||'')===(storyOn()?STORY_PLAY:''))folders.push({id:UNASSIGNED,name:'未設定'});
+  if((UI.folder||'')==='')folders.push({id:UNASSIGNED,name:'未設定'});
   return folders;
 }
 function folderStrip(folder,selected,select){
@@ -3769,9 +3986,6 @@ function queueStreakStage(run){
 }
 function startStreak(mode){
   if((mode==='hard'&&streakClears.normal!==true)||waitForLibrary())return;
-  if(storyOn()&&!storyAdmin()&&!Lib.allSongsReady){
-    toast('鬼レンチャンの曲を読み込み中…');ensureStorySongs('all').then(ok=>{if(ok)startStreak(mode);});return;
-  }
   const run={mode,stages:OniStreak.STAGES[mode],groups:OniStreak.groupCharts(Lib.charts.filter(c=>!Lib.excludedSets.has(c.set))),used:new Set(),cleared:[]};
   queueStreakStage(run);
   if(!run.picks.length){toast('必要な難易度の曲がそろっていません。','err');return;}
@@ -3852,9 +4066,6 @@ const dojoSelection={monthly:null,kasane:null};
 function renderDans(focus=false){
   const box=$('#danlist');
   if(!box||$('#tab-dan').hidden)return;
-  if(storyOn()&&!storyAdmin()&&!Lib.danSongsReady){
-    box.replaceChildren(el('div',{class:'empty'},Lib.danSongsLoading?'段位の課題曲を読み込み中…':'段位の課題曲を読み込めませんでした。'));return;
-  }
   const period=monthlyPeriod();
   if(Lib.monthlyPeriod!==period||Lib.monthlyDirty)refreshMonthlyDans();
   const monthly=UI.danMode!=='kasane',mode=monthly?'monthly':'kasane';
@@ -3931,7 +4142,7 @@ function renderSettings(){
   $('#outLaneW').textContent=$('#setLaneW').value+'%';
   $('#setFalling').value=S.falling!==true?'taiko':S.perspective===true?'perspective':'flat';
   $('#setNoiseEdit').checked=S.noiseEdit===true;
-  $('#tabbtn-editor').hidden=S.noiseEdit!==true;$('#tabbtn-story').hidden=!(S.noiseEdit===true&&storyAdmin());
+  $('#tabbtn-editor').hidden=S.noiseEdit!==true;$('#tabbtn-story').hidden=!storyOn();
   $('#setMissingGlyphs').checked=S.missingGlyphs===true;
   $('#setAuto').checked=S.auto;$('#setUnlock').checked=S.unlockAll;$('#setLowFx').checked=S.fx==='low';$('#setRecord').checked=S.record===true;$('#setRecord').disabled=!recSupported();
   if(!CAL.on&&CAL.result==null)$('#calSub').textContent=`いまのオフセット: ${S.offset>0?'+':''}${S.offset}ms`;}
@@ -4360,7 +4571,7 @@ function updateFallingDanHud(now){
 }
 function fallingPlay(){return !onlineRun&&S.falling===true;}
 function openStage(){const menu=$('#stageMenu');menu.textContent=onlineRun?'棄権':'一時停止 Esc';stopPreview();$('#stage').hidden=false;$('#stage').classList.toggle('touch',UI.touch);document.body.classList.add('playing');$('#result').hidden=true;$('#pause').hidden=true;$('#pads').hidden=libraryWait||!UI.touch||fallingPlay();setupFallingDanHud();layoutStage();startLoop();}
-function closeStage(){if(streak?.phase==='playing')streak=null;stopRecord();if(AUTOALL_FALLING){S.falling=true;AUTOALL_FALLING=null;}songLoad++;libraryWait=false;cancelAnimationFrame(rafId);rafId=0;stopSong();G=null;D=null;onlineRun=null;$('#matchHud').hidden=true;$('#stage').hidden=true;setupFallingDanHud();document.body.classList.remove('playing');refreshAll();}
+function closeStage(){UI.storyRun=null;if(streak?.phase==='playing')streak=null;stopRecord();if(AUTOALL_FALLING){S.falling=true;AUTOALL_FALLING=null;}songLoad++;libraryWait=false;cancelAnimationFrame(rafId);rafId=0;stopSong();G=null;D=null;onlineRun=null;$('#matchHud').hidden=true;$('#stage').hidden=true;setupFallingDanHud();document.body.classList.remove('playing');refreshAll();}
 function startLoop(){if(!rafId){lastStageFrame=null;stageDrawDeferred=false;stageLightUntil=0;rafId=requestAnimationFrame(frame);}}
 function stopSong(){if(G&&G.src){try{G.src.stop();}catch(e){}G.src=null;}}
 function fadeMusic(sec){if(!G||!G.gain||!AC)return;try{const g=G.gain.gain;g.cancelScheduledValues(AC.currentTime);g.setValueAtTime(g.value,AC.currentTime);g.linearRampToValueAtTime(0,AC.currentTime+sec);G.src.stop(AC.currentTime+sec+.05);}catch(e){}}
@@ -4401,7 +4612,7 @@ async function danInterlude(){const chart=D.dan.songs[D.idx];G=null;D.interlude=
 let songLoad=0;
 async function runSong(chart,prac,streakRun=null,bot=false){
   if(Lib.excludedSets?.has(chart.set)?(!RestrictedSongs.visible||D||streakRun||prac?.weakness)
-    :(isStoryLocked(chart.set)&&!storyAdmin()&&!D&&!streakRun))return;
+    :(isStoryLocked(chart.set)&&UI.storyRun?.key!==chart.set.key&&!D&&!streakRun))return;
   if(chart.course==='sealed'&&!chart.set.editorAudio&&isLocked(chart)){
     if(!$('#stage').hidden)closeStage();
     toast(sealedLockText(chart));return;
@@ -4427,8 +4638,11 @@ async function runSong(chart,prac,streakRun=null,bot=false){
     saveTraining();
   }
   if(D){G.auto=D.auto;G.disp=D.st.score;G.lastCombo=D.st.combo;}
+  // ストーリーのボス曲はハードモード（封印ハードモードと同じライフ制）。
+  const storyRun=UI.storyRun;
+  if(storyRun?.boss&&storyRun.key===chart.set.key&&!prac&&!D&&!streakRun&&!bot){G.sealLife=SealedRoute.life;G.storyBoss=storyRun;}
   layoutStage();
-  if(!bot&&!isExcluded(chart.set)&&!prac&&!D&&!streakRun){
+  if(!bot&&!isExcluded(chart.set)&&!prac&&!D&&!streakRun&&!G.storyBoss){
     const pot=calcPotential();
     const routes=G.auto?[]:chart.set.charts.filter(c=>c.sealedSource===chart&&!isSealedUnlocked(c)&&pot>=SealedRoute.minPotentialOf(c.sealedRoute));
     if(routes.length){
@@ -4520,6 +4734,7 @@ function finishSealedRun(run){
 }
 function finishSong(){if(!G||G.finished)return;G.finished=true;if(G.sealLife===0)stopSong();else fadeMusic(G.streak ? .35 : .8);
   if(G.trainee){finishTraining(G);return;}
+  if(G.storyBoss){finishStoryBoss(G);return;}
   if(G.sealLife!=null){finishSealedRun(G);return;}
   if(G.streak){finishStreakSong(G);return;}
   if(G.match){taikoOnline.finish();return;}
@@ -4705,10 +4920,13 @@ function showWeaknessResult(res,targets){
 
 function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res;const potBefore=calcPotential();const clear=st.gauge>=CLEAR[chart.course];const crown=crownFor(st,{stats:{chordNotes:st.chordNotes}},clear);
   const excluded=isExcluded(chart.set);
-  let storyNote=null;
-  if(storyOn()&&!res.auto&&!res.prac&&!D&&!storyAdmin()){
-    if(!storyState.progress.tutorial&&chart===tutorialChart()){if(tutorialRun){tutorialRun.el.hidden=true;tutorialRun=null;}storyNote=completeTutorial();}
-    else if(clear&&!excluded&&chart.set.repoPath)storyNote=storyCleared(chart.set.key);
+  // ストーリーの曲：ノルマクリアでキオクが戻る。
+  let storyNote=null;const storyRun=UI.storyRun?.key===chart.set.key&&!UI.storyRun.boss&&!res.prac&&!D?UI.storyRun:null;
+  if(storyRun){
+    if(tutorialRun){tutorialRun.el.hidden=true;tutorialRun=null;}
+    storyRun.ok=Story.passed(storyRun.part,{clear,bad:st.bad,auto:res.auto});
+    if(storyRun.ok){storyPartCleared(storyRun);storyNote=storyRun.part.memory?'ノルマクリア！ シェリアのキオクがひとつ戻りました':'ノルマクリア！';}
+    else storyNote=res.auto?'オート演奏ではキオクは戻りません':clear&&storyRun.part.need.maxBad!=null?`ノルマ未達成（不可${storyRun.part.need.maxBad}個以下）`:'ノルマクリアならず……';
   }
   let newBest=false;const prevBest=(Lib.best[chart.uid]||{}).score||0;
   if(!excluded&&!res.auto&&!res.prac){markPlayed(chart.set);const b=Lib.best[chart.uid]||{score:0,crown:null};const nb={score:Math.max(b.score,st.score),crown:(CROWN_RANK[crown]||0)>(CROWN_RANK[b.crown]||0)?crown:b.crown,potZen:st.score>b.score?ZEN_CROWNS.includes(crown):!!b.potZen};newBest=st.score>b.score;Lib.best[chart.uid]=nb;store.set('kt.best',Lib.best);
@@ -4727,12 +4945,16 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
         el('div',{class:'score-row'},el('div',{class:'res-score'},scoreEl,el('small',null,'点')),rankBadge(st.score)),
         excluded?el('div',{class:'best dim'},'失格曲のため記録していません'):res.prac?el('div',{class:'best dim'},`練習モード（×${res.prac.rate}・${fmtTime(res.prac.from)}〜${fmtTime(res.prac.to)}）のため記録していません`):res.auto?el('div',{class:'best dim'},'オート演奏のため記録していません'):newBest?el('div',{class:'best'},`自己ベスト更新（前回 ${fmtNum(prevBest)}）`):el('div',{class:'best dim'},`ベスト ${fmtNum(prevBest)}`),
         charBox,
-        potLine,storyNote?el('p',{class:'res-note story-unlock'},storyNote):null,
+        potLine,storyNote?el('p',{class:'res-note story-unlock'+(storyRun?.ok?'':' is-miss')},storyNote):null,
         el('div',{class:'gwrap'},el('div',{class:'glab'},el('span',null,`魂ゲージ（クリア ${CLEAR[chart.course]/100}%）`),el('b',null,(st.gauge/100).toFixed(1)+'%')),
           el('div',{class:'gbar'},el('i',{style:`--w:${(st.gauge/100).toFixed(1)}%`}),el('b',{style:`--c:${CLEAR[chart.course]/100}%`})))),
       el('div',{class:'res-right'},judgeRows(st,st.notes,st.chordNotes),histBlock(st,res.win||WIN_HARD))));
   if(res.weakness)card.append(weaknessOffer(res));
-  card.append(el('div',{class:'ov-btns'},el('button',{class:'btn primary',onclick:()=>{$('#result').hidden=true;runSong(chart,res.prac);}},'もう一度'),el('button',{class:'btn','data-result-back':true,onclick:closeStage},'曲選択へ'),el('span',{class:'res-keys'},`ドン（${keyLabel(S.keys[1])}・${keyLabel(S.keys[2])}）でもう一度、カ（${keyLabel(S.keys[0])}・${keyLabel(S.keys[3])}）で戻る`)));
+  if(storyRun)card.append(el('div',{class:'ov-btns'},
+    el('button',{class:'btn primary','data-result-back':true,onclick:()=>{closeStage();resumeStoryAfterPlay(storyRun,storyRun.ok);}},'ストーリーへ'),
+    el('button',{class:'btn',onclick:()=>{$('#result').hidden=true;runSong(chart,res.prac);}},'もう一度'),
+    el('span',{class:'res-keys'},'ドン・カでストーリーへ')));
+  else card.append(el('div',{class:'ov-btns'},el('button',{class:'btn primary',onclick:()=>{$('#result').hidden=true;runSong(chart,res.prac);}},'もう一度'),el('button',{class:'btn','data-result-back':true,onclick:closeStage},'曲選択へ'),el('span',{class:'res-keys'},`ドン（${keyLabel(S.keys[1])}・${keyLabel(S.keys[2])}）でもう一度、カ（${keyLabel(S.keys[0])}・${keyLabel(S.keys[3])}）で戻る`)));
   $('#result').hidden=false;UI.resultAt=performance.now();countUp(scoreEl,st.score);}
 function showDanResult(){cancelAnimationFrame(rafId);rafId=0;if(!D)return;const d=D.dan,st=D.st,complete=D.results.length===d.songs.length;
   let red=complete,gold=complete;const rows=el('tbody');
@@ -5542,6 +5764,7 @@ function sealedEntranceProgress(pn){
   return clamp((pn-(G.fx.sealedAt??-Infinity))/SEALED_ENTRANCE_MS,0,1);
 }
 function sealedHudLabel(pn){
+  if(G?.storyBoss)return 'BOSS HARD';
   return sealedEntranceProgress(pn)<1?'封印へ移行':'封印 HARD';
 }
 function drawSealedEntrance(pn,top,bottom,vertical=false){
@@ -5846,6 +6069,12 @@ function renderGuide(){const b=$('#howtoBody');b.innerHTML='';const K=S.keys.map
         el('li',null,el('b',null,'両方を封印'),'：ドンもカッも数えられません。その範囲は叩かずに待ちます。')),
       el('p',null,'封印側の色を叩いても不可にはならず、連打数とスコアが入らないだけです。封印ハードモードでは、封印側を1打叩くごとにライフが5減り、叩ける側の連打は1打ごとにライフが1回復します（最大100）。4レーン落下モードでは、叩けない色の列が黒く表示されます。'),
       el('p',{class:'gnote'},'エディットモードでは、封印ツールを選び「連打の封印」で上・下・両方を選んで、連打の上を横にドラッグすると範囲を封印できます。連打をクリックすると全体を封印し、封印済みの範囲をクリックすると解除します。')),
+    storyOn()?sec('ストーリーモード',
+      el('p',null,'上の「ストーリー」タブから遊べます。キオクを失った女の子「シェリア」が、オトを手がかりにキオクを取り戻していくお話です。章の中のステージ（1-1、1-2 …）を順に進めます。'),
+      el('ul',{class:'glist'},
+        el('li',null,el('b',null,'道中の曲'),'：シェリアが思い出しかけていること（ヒント）から、合いそうな曲を一覧からえらびます。まちがえるとヒントが増えます。難易度の指定がなければ、どの難易度でもかまいません。ノルマクリアでキオクが戻ります。'),
+        el('li',null,el('b',null,'ボス曲'),'：章の最後に出てくる曲です。謎解きはなく、ライフ制のハードモード（可で2、不可で20減る）で完走するとクリア。クリアすると曲選択でも遊べるようになります。')),
+      el('p',{class:'gnote'},'道中の曲は、ストーリーの外でも曲選択からいつでも遊べます。会話は画面のクリック、Enter、ドンのキーで進み、「スキップ」で次の曲まで飛ばせます。')):null,
     sec('ミスになる押し方',el('p',null,'次のどれかになると、その列の音符はすべて「不可」です。'),
       el('ul',{class:'glist'},el('li',null,el('b',null,'多すぎる'),'：ドン1つの列で ',kc(1),' と ',kc(2),' を両方叩く'),el('li',null,el('b',null,'足りない'),'：ドン2つの列で ',kc(1),' だけ叩く'),
         el('li',null,el('b',null,'色が違う'),'：ドンとカッの列で ',kc(1),' と ',kc(2),' を叩く'),el('li',null,el('b',null,'同じキーを2回'),'：同じ列の中で同じキーをもう一度叩く')),
@@ -5875,10 +6104,8 @@ $('#filter').addEventListener('keydown',async event=>{
   const message=await RestrictedSongs.acceptCommand(command);
   if(message)toast(message);
   if(!RestrictedSongs.visible&&RestrictedSongs.folderIds(effectiveFolders().folders).has(UI.folder))UI.folder='';
-  if(!RestrictedSongs.visible&&UI.tab==='story')setTab('select');
+  refreshStoryState();resolveAll();
   UI.chooseCourse=false;UI.selChart=null;stopPreview();buildDans();refreshAll();
-  // 管理者は未解禁の曲もすべて読み込んで表示する（記録はしない）。
-  if(RestrictedSongs.visible&&storyOn())loadRepositorySongs();
 });
 $('#filter').addEventListener('input',()=>{UI.folderCursor=null;renderSongList();renderDetail();});
 $('#sortSel').addEventListener('change',e=>{UI.sort=e.target.value;saveUIPrefs();renderSongList();});
@@ -6360,13 +6587,7 @@ async function syncRepositoryMetadata(index,cache){
   }
   return {changed,failed};
 }
-// ストーリー中は解禁済みの曲と、段位道場・鬼レンチャンで必要になった曲（storyExtraPaths）だけ取得する。
-const storyExtraPaths=new Set();
-function wantRepositorySong(manifest,path){
-  if(!storyOn()||storyAdmin())return true;
-  const key=manifest.songKeys?.[path];
-  return !key||storyState.keys.has(key)||storyExtraPaths.has(path);
-}
+function wantRepositorySong(){return true;}
 function planRepositorySongs(manifest){
   const byHash=new Map(Lib.sets.filter(s=>s.repoPath).map(s=>[s.repoHash,s]));
   const claimed=new Set(),pending=[];
@@ -6493,7 +6714,6 @@ const chartEditor=createKasaneEditor({
     for(const{name,data}of saved){if(!/\.ktz$/i.test(name))continue;try{const s=await loadKtz(name,data);s.storeName=name;n++;}catch(e){Lib.loadWarn.push(`${name}: ${e.message}`);}}
     if(n){resolveAll();const first=Lib.sets.find(s=>showSet(s)&&!s.demo);if(first)UI.selSet=first.key;UI.selChart=null;}}
   try{await loadRepositorySongs();}finally{libraryBooting=false;await adoptPublishedMonthlyDans();refreshMonthlyDans();finishLibraryWait();}
-  await loadPublicSongInfo();
   const folders=effectiveFolders();
   if(folders.folders.length){UI.selSet=null;UI.selChart=null;UI.folderCursor=0;}
   else{const first=visibleSets()[0];if(first)selectSet(first.key,false);}
