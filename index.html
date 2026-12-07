@@ -2960,7 +2960,9 @@ function excludedSet(set,data=effectiveFolders(),ids=RestrictedSongs.folderIds(d
 /* ================= ストーリー ================= */
 // content/story.json があるときだけ有効。道中の曲は最初から遊べ、ボス曲だけストーリーでクリアするまで遊べない。
 let repoStory=null,storyState={config:null,progress:Story.progressOf(null),locked:new Set()};
-const storyOn=()=>!!storyState.config;
+// ストーリーモードは今は表示しない（content/story.json と処理は残してある）。true にすると「ストーリー」タブが出る。
+const STORY_TAB=false;
+const storyOn=()=>STORY_TAB&&!!storyState.config;
 const storyAdmin=()=>RestrictedSongs.visible;
 function refreshStoryState(){
   const config=repoStory,saved=store.get('kt.story2',null);
