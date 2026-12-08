@@ -52,3 +52,17 @@ test('同じマップは毎回同じ地形になる', ()=>{
   assert.equal(a.height(12.3,-45.6),b.height(12.3,-45.6));
   assert.equal(a.colliders.length,b.colliders.length);
 });
+
+test('広場からすべての門とボスの場所まで歩いて行ける', ()=>{
+  const H=SenkiCore.H,S=1.2,n=Math.ceil(2*H/S);
+  for(const def of maps){
+    const w=buildSenkiWorld(def,maps),seen=new Uint8Array(n*n),at=(i,j)=>j*n+i;
+    const free=(i,j)=>{const x=-H+i*S,z=-H+j*S;if(w.blocked(x,z))return false;return !w.nearColliders(x,z).some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.5);};
+    const si=Math.round((w.spawn.x+H)/S),sj=Math.round((w.spawn.z+H)/S),q=[[si,sj]];seen[at(si,sj)]=1;
+    while(q.length){const [i,j]=q.pop();for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=i+a,y=j+b;
+      if(x<0||y<0||x>=n||y>=n||seen[at(x,y)]||!free(x,y))continue;seen[at(x,y)]=1;q.push([x,y]);}}
+    const reach=(px,pz,r)=>{for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(seen[at(i,j)]&&Math.hypot(-H+i*S-px,-H+j*S-pz)<r)return true;return false;};
+    for(const g of w.gates)assert.ok(reach(g.x,g.z,4.2),`${def.id} の門 ${g.dir}（${g.to.id} へ）`);
+    assert.ok(reach(w.core.x,w.core.z,1.5),`${def.id} のボスの場所`);
+  }
+});

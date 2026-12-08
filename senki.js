@@ -311,7 +311,10 @@ function buildSenkiWorld(def,maps){
     for(let d=spacing;d<L-spacing*.5;d+=spacing){const t=d/L,wob=Math.sin(t*Math.PI*3+seed%7)*6*Math.sin(t*Math.PI);
       const x=p.ax+vx*t+(-vz/L)*wob,z=p.az+vz*t+(vx/L)*wob;fn(x,z,Math.atan2(vx,vz));}}}
   function height0(x,z){let h=base(x,z);
-    const p=pathInfo(x,z),w=smooth(5.5,1.8,p.d);if(w>0)h=lerp(h,Math.max(.6,lerp(h,p.h,.75)),w*.85);
+    const p=pathInfo(x,z);
+    // 海や奈落の上を通る道は、幅のある平らな橋にする
+    if(h<.6&&p.d<6.5){h=lerp(h,Math.max(.6,p.h),smooth(6.5,3.4,p.d));}
+    else{const w=smooth(5.5,1.8,p.d);if(w>0)h=lerp(h,Math.max(.6,lerp(h,p.h,.75)),w*.85);}
     for(const f of flats){const d=Math.hypot(x-f.x,z-f.z);if(d<f.r){h=lerp(h,f.h,smooth(f.r,f.r*.45,d));}}
     return h;}
   // 格子の頂点の高さ
@@ -435,12 +438,12 @@ function buildSenkiWorld(def,maps){
         B.cyl(mesh,F,0,0,0,.14,.12,4.2,5,col('#4a2a22'));B.cyl(mesh,F,0,3.3,0,.42,.42,.8,8,col(sd>0?'#ff6a3a':'#ffb347',1));colliders.push({x:px,z:pz,r:.4});pts.push([px,py+4.1,pz]);}
       if(pts.length===2)for(let k=1;k<6;k++){const t=k/6,sx=lerp(pts[0][0],pts[1][0],t),sz=lerp(pts[0][2],pts[1][2],t),sy=lerp(pts[0][1],pts[1][1],t)-Math.sin(t*Math.PI)*.9;
         B.ball(mesh,B.frame(sx,sy,sz,0,1),0,0,0,.26,col(k%2?'#ff4a4a':'#fff1c4',1),R,0,3,6);}});
-    for(const g of gates){const ang=Math.atan2(g.nx,g.nz);for(let k=1;k<=2;k++){const px=g.ix-g.nx*(k*7-12),pz=g.iz-g.nz*(k*7-12);const F=B.frame(px,height(px,pz),pz,ang+Math.PI/2,1);
+    for(const g of gates){const ang=Math.atan2(g.nx,g.nz);for(let k=1;k<=2;k++){const px=g.ix-g.nx*(k*7-12),pz=g.iz-g.nz*(k*7-12);const F=B.frame(px,height(px,pz),pz,ang,1);
       B.cyl(mesh,F,-2.6,0,0,.32,.28,5.4,6,col('#d8263a'));B.cyl(mesh,F,2.6,0,0,.32,.28,5.4,6,col('#d8263a'));B.box(mesh,F,0,5.1,0,7.4,.5,.7,col('#1a1214'));B.box(mesh,F,0,4.2,0,6,.4,.5,col('#d8263a'));
       for(const sx of[-2.6,2.6]){const q=F(sx,0,0);colliders.push({x:q[0],z:q[2],r:.45});}}}
-    {const F=B.frame(cx,flats[flats.length-1].h,cz,R()*6,1);// 五重塔
+    {const dl=Math.hypot(cx,cz)||1,qx=cx+cx/dl*10,qz=cz+cz/dl*10,F=B.frame(qx,height(qx,qz),qz,R()*6,1);// 五重塔（ボスの場所の奥）
       for(let k=0;k<5;k++){const w=7-k*1.05;B.box(mesh,F,0,k*3,0,w*.7,2.2,w*.7,col('#7a2a2a'));B.cyl(mesh,F,0,k*3+2.1,0,w*.85,w*.3,.9,4,col('#2a2228'),true,Math.PI/4);}
-      B.cyl(mesh,F,0,15,0,.18,.1,3.5,4,col('#d8a83a'));colliders.push({x:cx,z:cz,r:3.2});}
+      B.cyl(mesh,F,0,15,0,.18,.1,3.5,4,col('#d8a83a'));colliders.push({x:qx,z:qz,r:3.2});}
     break;
   case'haunted':
     scatter(60,2,(x,y,z,r,s)=>{const F=B.frame(x,y,z,r,s);B.cyl(mesh,F,0,0,0,.45,.2,4.4,5,col('#3a3230'));
@@ -482,7 +485,7 @@ function buildSenkiWorld(def,maps){
   }
   // 門（アーチと光の幕）
   for(const g of gates){
-    const ang=Math.atan2(g.nx,g.nz)+Math.PI/2,gh=height(g.x,g.z),F=K.frame(g.x,gh,g.z,ang,1),tc=K.THEMES[g.to.theme];
+    const ang=Math.atan2(g.nx,g.nz),gh=height(g.x,g.z),F=K.frame(g.x,gh,g.z,ang,1),tc=K.THEMES[g.to.theme];
     const stone=def.theme==='cyber'?'#2a2e46':def.theme==='void'?'#3a2a30':'#8a8478';
     K.box(mesh,F,-3.8,-.5,0,1.2,7.5,1.2,col(stone));K.box(mesh,F,3.8,-.5,0,1.2,7.5,1.2,col(stone));K.box(mesh,F,0,6.6,0,9.6,1.3,1.6,col(stone));
     const glow=hex(tc.sky[1]);const pc=[glow[0]*.7+.3,glow[1]*.7+.3,glow[2]*.7+.3,2];
@@ -529,7 +532,8 @@ function createSenki(host){
     online=E('div','sk-online'),miniBox=E('div','sk-mini'),miniCv=E('canvas','sk-mini-cv'),miniInfo=E('div','sk-mini-info'),help=E('div','sk-help'),
     bannerEl=E('div','sk-banner'),encEl=E('div','sk-enc'),fadeEl=E('div','sk-fade'),msgEl=E('div','sk-msg'),kills=E('div','sk-kills');
   miniCv.width=miniCv.height=360;
-  help.textContent='WASD・矢印キー：移動　Shift：ダッシュ　ドラッグ：視点　ホイール：ズーム';
+  const HELP='WASD・矢印キー：移動　Ctrl：ダッシュ　Shift：マウス固定 ON/OFF　ドラッグ：視点　ホイール：ズーム';
+  help.textContent=HELP;
   hud.append(mapName,danger,kills,online);miniBox.append(miniCv,miniInfo);encEl.hidden=true;msgEl.hidden=true;
   wrap.append(cv,ui,hud,miniBox,help,bannerEl,encEl,fadeEl,msgEl);wrap.tabIndex=0;root.append(wrap);
   const uictx=ui.getContext('2d'),mctx=miniCv.getContext('2d');
@@ -683,14 +687,26 @@ function createSenki(host){
   /* --- 入力 --- */
   const active=()=>visible&&!host.inBattle()&&!document.querySelector('dialog[open]')&&!document.hidden;
   const MOVE={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
+  const RUN=['ControlLeft','ControlRight'];
   window.addEventListener('keydown',e=>{
     if(!active())return;const ae=document.activeElement;if(ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable))return;
-    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    // Ctrl はダッシュに使うので、Ctrl+移動キーはそのまま受け取る（Cmd・Alt との組み合わせはブラウザに任せる）
+    if(e.metaKey||e.altKey)return;
+    if(e.ctrlKey&&!MOVE[e.code]&&!RUN.includes(e.code)&&e.code!=='KeyQ'&&e.code!=='KeyE')return;
     if(state==='encounter'&&(e.key==='Enter'||e.code==='Space')){e.preventDefault();if(!e.repeat)beginBattle();return;}
-    if(MOVE[e.code]||e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyQ'||e.code==='KeyE'||e.code==='Space'){e.preventDefault();keys.add(e.code);}
+    if(e.code==='ShiftLeft'||e.code==='ShiftRight'){e.preventDefault();if(!e.repeat&&state==='roam')toggleLock();return;}
+    if(MOVE[e.code]||RUN.includes(e.code)||e.code==='KeyQ'||e.code==='KeyE'){e.preventDefault();keys.add(e.code);}
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('blur',()=>keys.clear());
+  // マウス固定（ポインターロック）：固定中はマウスを動かすだけで視点が回る
+  let locked=false;
+  function toggleLock(){if(document.pointerLockElement===cv)document.exitPointerLock();else{try{const r=cv.requestPointerLock();r?.catch?.(()=>{});}catch{}}}
+  function unlock(){if(document.pointerLockElement===cv)document.exitPointerLock();}
+  document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;wrap.classList.toggle('is-locked',locked);
+    help.textContent=locked?'マウス固定中：マウスで視点　Shift・Esc で解除　WASD：移動　Ctrl：ダッシュ':HELP;});
+  document.addEventListener('pointerlockerror',()=>{if(!visible)return;help.textContent='マウス固定を使えませんでした（このブラウザでは許可されていないか、解除した直後です）';clearTimeout(help._t);help._t=setTimeout(()=>{if(!locked)help.textContent=HELP;},3500);});
+  document.addEventListener('mousemove',e=>{if(!locked)return;cam.yaw-=e.movementX*.0032;cam.pitch=clamp(cam.pitch+e.movementY*.0026,.08,1.15);});
   let drag=null;
   cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId);wrap.focus({preventScroll:true});});
   cv.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;cam.yaw-=(e.clientX-drag.x)*.006;cam.pitch=clamp(cam.pitch+(e.clientY-drag.y)*.004,.08,1.15);drag.x=e.clientX;drag.y=e.clientY;});
@@ -712,7 +728,7 @@ function createSenki(host){
     if(keys.has('KeyQ'))cam.yaw+=dt*1.8;if(keys.has('KeyE'))cam.yaw-=dt*1.8;
     player.moving=false;
     if(state==='roam'&&(f||s)){
-      const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),run=keys.has('ShiftLeft')||keys.has('ShiftRight');
+      const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),run=keys.has('ControlLeft')||keys.has('ControlRight');
       let mx=-sy*f+cy*s,mz=-cy*f-sy*s;const l=Math.hypot(mx,mz);mx/=l;mz/=l;const sp=(run?10:6)*dt;
       if(moveEntity(player,mx*sp,mz*sp,.6))player.moving=true;if(s)player.face=s>0?1:-1;
     }
@@ -763,7 +779,7 @@ function createSenki(host){
   function startEncounter(e){
     if(!host.ready()){toastOnce('曲の読み込みが終わるまで、戦闘は始まりません');e.stun=4;player.invuln=2;return;}
     const chart=pickChart(e);if(!chart){toastOnce('この難易度で遊べる譜面が見つかりませんでした');e.stun=4;player.invuln=2;return;}
-    state='encounter';keys.clear();
+    state='encounter';keys.clear();unlock();
     const clear=clearFor(chart,e.tier),t=K.TIERS[e.tier],C=host.courseOf(chart);
     encounter={e,chart,clear,until:performance.now()+3200};
     const card=E('div','sk-enc-card'+(e.tier==='boss'?' is-boss':''));
@@ -931,12 +947,12 @@ function createSenki(host){
     visible(on){
       if(on===visible)return;visible=on;
       if(on){start().catch(err=>{console.error(err);showMsg('戦記の表示中にエラーが起きました：'+err.message);});}
-      else{keys.clear();cancelAnimationFrame(raf);raf=0;writeSave();if(state!=='battle')net?.leave();}
+      else{keys.clear();unlock();cancelAnimationFrame(raf);raf=0;writeSave();if(state!=='battle')net?.leave();}
     },
     afterBattle(r){afterBattle(r||{win:false});},
     get state(){return state;},
     // テスト用
-    _debug:{get world(){return world;},player,enemies:()=>enemies,cam,startEncounter,travel:dir=>{const g=world.gates.find(x=>x.dir===dir);if(g)travel(g);},goto:(id,at)=>enterMap(mapById(id),at),remote,net},
+    _debug:{get world(){return world;},player,enemies:()=>enemies,cam,startEncounter,travel:dir=>{const g=world.gates.find(x=>x.dir===dir);if(g)travel(g);},goto:(id,at)=>enterMap(mapById(id),at),remote,net,step:(dt,k=1)=>{for(let i=0;i<k;i++){time+=dt;if(fade){fade.t+=dt;if(!fade.done&&fade.t>=.4){fade.done=true;fade.mid();}if(fade.t>=.9)fade=null;}update(dt);}},get locked(){return locked;}},
   };
 }
 if(typeof module!=='undefined')module.exports={SenkiCore,buildSenkiWorld};
