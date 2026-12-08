@@ -1268,6 +1268,56 @@ body.story-open{overflow:hidden}
 @keyframes spShake{20%{transform:translate(-10px,4px)}40%{transform:translate(9px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}
 @keyframes spFade{0%{opacity:0}}
 @media (prefers-reduced-motion: reduce){.sp *,.sp{animation:none!important;transition:none!important}}
+/* コンテンツタブの中の切り替え */
+.subtabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 0 18px;padding:2px 2px 6px}
+.subtab{flex:1 0 132px;display:grid;gap:2px;text-align:left;padding:9px 12px;border-radius:12px;border:2px solid #dec1ae;background:#fffdf7;box-shadow:0 2px 0 #e0bda1;color:#32202b;cursor:pointer}
+.subtab b{font-size:15px;font-weight:900}.subtab small{font-size:11px;color:#7b5a6a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subtab:hover{background:#fff1ce}
+.subtab.is-on{border-color:#ae2039;background:#ae2039;box-shadow:0 2px 0 #75213b;color:#fff}.subtab.is-on small{color:#ffd9c9}
+.subtab[data-tab="senki"]{flex-basis:170px;border-color:#c9a14a;background:linear-gradient(135deg,#fff7dc,#ffe6a8)}
+.subtab[data-tab="senki"].is-on{border-color:#3a2a63;background:linear-gradient(135deg,#3a2a63,#7b2d55);box-shadow:0 2px 0 #1f1638}
+body.senki-tab main{max-width:1500px}
+/* 戦記 */
+#tab-senki{display:block}
+.senki{position:relative}
+.sk-wrap{position:relative;height:clamp(460px,calc(100vh - 210px),900px);border-radius:18px;overflow:hidden;background:#101020;border:3px solid #3a2a63;box-shadow:0 4px 0 #1f1638;outline:none;user-select:none;-webkit-user-select:none}
+.sk-wrap:focus-visible{border-color:#ffd447}
+.sk-gl,.sk-ui{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sk-gl{cursor:grab;touch-action:none}.sk-gl:active{cursor:grabbing}
+.sk-ui{pointer-events:none}
+.sk-hud{position:absolute;left:14px;top:12px;display:grid;gap:6px;pointer-events:none;max-width:min(420px,60%)}
+.sk-map{font-family:var(--f-display);font-weight:900;font-size:22px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.4)}
+.sk-danger{display:flex;align-items:center;gap:8px;background:rgba(14,10,26,.62);color:#fff;border-radius:999px;padding:4px 12px 4px 10px;font-size:12px;width:max-content}
+.sk-danger span{font-weight:800;color:#ffb3b3}
+.sk-danger i{display:block;width:90px;height:8px;border-radius:5px;background:linear-gradient(90deg,#7be37b,#ffd447,#ff5a4a) 0/90px 8px;position:relative;clip-path:inset(0 calc(100% - var(--d)) 0 0 round 5px);box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.sk-danger b{font-weight:800}
+.sk-kills,.sk-online{background:rgba(14,10,26,.55);color:#e6e2ff;border-radius:999px;padding:3px 11px;font-size:12px;width:max-content;font-weight:700}
+.sk-online:empty{display:none}
+.sk-mini{position:absolute;right:12px;top:12px;width:clamp(140px,17vw,190px);display:grid;gap:6px;pointer-events:none}
+.sk-mini-cv{width:100%;aspect-ratio:1;border-radius:14px;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 14px rgba(0,0,0,.45);display:block}
+.sk-mini-info{display:grid;justify-items:center;gap:1px;background:rgba(14,10,26,.7);color:#fff;border-radius:12px;padding:6px 8px;text-align:center}
+.sk-mini-info b{font-size:13px;font-weight:900}.sk-mini-info span{font-size:13px;font-weight:800;color:#ffd447;letter-spacing:.02em}
+.sk-help{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(14,10,26,.55);color:#e9e4ff;font-size:12px;padding:4px 14px;border-radius:999px;white-space:nowrap;pointer-events:none}
+.sk-banner{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:4px;pointer-events:none;opacity:0;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 18px rgba(0,0,0,.45)}
+.sk-banner b{font-family:var(--f-display);font-size:clamp(28px,4vw,44px);font-weight:900;letter-spacing:.06em}
+.sk-banner span{font-size:16px;font-weight:800;color:#ffd447}
+.sk-banner.is-on{animation:skBanner 3.2s ease forwards}
+@keyframes skBanner{0%{opacity:0;transform:translate(-50%,-30%)}12%{opacity:1;transform:translate(-50%,-50%)}75%{opacity:1}100%{opacity:0}}
+.sk-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.sk-msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;background:rgba(10,8,20,.85);padding:20px;text-align:center}
+.sk-enc{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle,rgba(40,0,20,.35),rgba(10,0,10,.7));animation:skEnc .35s ease}
+@keyframes skEnc{from{opacity:0;backdrop-filter:blur(0)}to{opacity:1}}
+.sk-enc-card{display:grid;gap:9px;justify-items:center;text-align:center;min-width:min(420px,88%);max-width:520px;padding:20px 24px;border-radius:18px;background:#fff9ee;border:3px solid #ae2039;box-shadow:0 6px 0 #75213b;color:#32202b;animation:skCard .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes skCard{from{transform:scale(.6) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+.sk-enc-card.is-boss{background:linear-gradient(180deg,#2a0d1c,#4a1230);border-color:#ffd447;box-shadow:0 6px 0 #8a5a10,0 0 40px rgba(255,80,80,.45);color:#fff}
+.sk-enc-eye{font-size:12px;letter-spacing:.24em;font-weight:900;color:#ae2039}.is-boss .sk-enc-eye{color:#ffd447}
+.sk-enc-name{font-family:var(--f-display);font-size:28px;font-weight:900}
+.sk-enc-song{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:17px}
+.sk-enc-chip{background:var(--cc);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:900;text-shadow:0 1px rgba(0,0,0,.3)}
+.sk-enc-rule{font-size:13px;font-weight:700;max-width:40ch}
+.sk-enc-xp{font-size:12px;color:#8a5a10;font-weight:800}.is-boss .sk-enc-xp{color:#ffd447}
+.sk-enc-go{font-size:11px;opacity:.7}
+.res-note.senki-note{color:#3a2a63;font-weight:900}.res-note.senki-note.is-miss{color:#9a2a3a}
 </style>
 
 <header class="top">
@@ -1275,11 +1325,7 @@ body.story-open{overflow:hidden}
     <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="brand-name">重ね太鼓</span></div>
     <nav class="tabs" aria-label="画面">
       <button class="tab is-on" data-tab="select" id="tabbtn-select">曲選択</button>
-      <button class="tab" data-tab="dan" id="tabbtn-dan">段位道場</button>
-      <button class="tab" data-tab="streak" id="tabbtn-streak">鬼レンチャン</button>
-      <button class="tab" data-tab="training" id="tabbtn-training">育成ゲーム</button>
-      <button class="tab" data-tab="multi" id="tabbtn-multi">オンライン対戦</button>
-      <button class="tab" data-tab="medley" id="tabbtn-medley">作業用BGM</button>
+      <button class="tab" data-tab="content" id="tabbtn-content">コンテンツ</button>
       <button class="tab" data-tab="records" id="tabbtn-records">記録</button>
       <button class="tab" data-tab="load" id="tabbtn-load">読み込み</button>
       <button class="tab" data-tab="settings" id="tabbtn-settings">設定</button>
@@ -1294,6 +1340,15 @@ body.story-open{overflow:hidden}
 </header>
 
 <main>
+  <nav class="subtabs" id="contentNav" aria-label="コンテンツ" hidden>
+    <button class="subtab" data-tab="senki" id="tabbtn-senki"><b>戦記</b><small>3Dマップを散策して敵と戦う</small></button>
+    <button class="subtab" data-tab="dan" id="tabbtn-dan"><b>段位道場</b><small>3曲連続の段位認定</small></button>
+    <button class="subtab" data-tab="streak" id="tabbtn-streak"><b>鬼レンチャン</b><small>鬼譜面を連続クリア</small></button>
+    <button class="subtab" data-tab="training" id="tabbtn-training"><b>育成ゲーム</b><small>太鼓の達人見習いを育てる</small></button>
+    <button class="subtab" data-tab="multi" id="tabbtn-multi"><b>オンライン対戦</b><small>だれかとスコア勝負</small></button>
+    <button class="subtab" data-tab="medley" id="tabbtn-medley"><b>作業用BGM</b><small>曲を流しっぱなしにする</small></button>
+  </nav>
+  <section class="pane" id="tab-senki" hidden><div class="senki" id="senkiRoot"></div></section>
   <section class="pane" id="tab-select">
     <div class="select-grid">
       <div class="arcade-menu" id="arcadeMenu">
@@ -1572,6 +1627,8 @@ body.story-open{overflow:hidden}
 <script src="editor-tempo.js"></script>
 <script src="sealed-route.js?v=roll-seal"></script>
 <script src="editor.js?v=roll-seal-both"></script>
+<script src="senki-net.js?v=1"></script>
+<script src="senki.js?v=1"></script>
 <script>
 'use strict';
 /* ================= 定数 ================= */
@@ -1593,6 +1650,8 @@ const TOKU_WIN=18, CHORD_GATHER=60, CHORD_SETTLE=25, TOUCH_DELIVERY_GRACE=80;
 const SOLO_TOUCH_DELIVERY_GRACE=300;
 const SEALED_ENTRANCE_MS=1150;
 const CLEAR={easy:6000,normal:7000,hard:7000,oni:8000,ura:8000,kasane:8000,sealed:8000};
+// クリアライン。戦記では敵の強さで変わる
+const clearLine=chart=>UI.senkiRun?.chart===chart&&UI.senkiRun.clear!=null?UI.senkiRun.clear:CLEAR[chart.course];
 const BADMUL={easy:.5,normal:1,hard:1.5,oni:2,ura:2,kasane:2,sealed:2};
 const COND={
   gauge:{jp:'魂ゲージ',op:'>='},
@@ -1653,7 +1712,7 @@ const Lib={sets:[],charts:[],dans:[],excludedSets:new Set(),loadWarn:[],csvWarn:
   chartsCsvName:store.get('kt.chartsCsvName',''),danCsvName:store.get('kt.danCsvName',''),
   unlocks:store.get('kt.unlocks',{}),best:store.get('kt.best',{}),recent:store.get('kt.recent',[]),danBest:store.get('kt.danBest',{}),
   fav:store.get('kt.fav',{}),played:store.get('kt.played',{})};
-const UI=Object.assign({tab:'select',selSet:null,selChart:null,binding:null,touch:matchMedia('(pointer: coarse)').matches||matchMedia('(any-pointer: coarse)').matches,gesture:false,sort:'added',filt:'all'},store.get('kt.ui',{}));
+const UI=Object.assign({tab:'select',selSet:null,selChart:null,binding:null,touch:matchMedia('(pointer: coarse)').matches||matchMedia('(any-pointer: coarse)').matches,gesture:false,sort:'added',filt:'all'},store.get('kt.ui',{}));UI.contentTab=store.get('kt.contentTab','senki');
 const sealedUnlockKey=c=>'sealed:'+c.uid;
 const isSealedUnlocked=c=>!!Lib.unlocks[sealedUnlockKey(c)];
 function isLocked(c){
@@ -2246,6 +2305,32 @@ function finishStoryBoss(run){
       survived?null:el('button',{class:'btn',onclick:()=>{$('#result').hidden=true;runSong(run.chart);}},'もう一度')));
   $('#result').hidden=false;UI.resultAt=performance.now();
 }
+// 戦記のボス（ハードゲージ）を終えたとき。成績は記録しないが、撃破すればキャラ経験値は入る
+function finishSenkiBoss(run){
+  const survived=run.sealLife>0&&!run.auto,sr=run.senkiBoss;sr.win=survived;sr.reported=true;
+  cancelAnimationFrame(rafId);rafId=0;
+  const charRes=survived?charAfterPlay(run.chart,run.st,true,{auto:false,prac:null},sr.xpMul):null;setResultChar(charRes);
+  const card=$('#resultCard');card.className='ov-card';
+  card.replaceChildren(
+    el('div',{class:'eyebrow'},'戦記 BOSS ハードゲージ'),
+    el('h2',null,survived?`${sr.enemy} を撃破！`:run.auto?'オート演奏では撃破になりません':'敗北……'),
+    el('p',null,`${run.chart.set.title} ／ ${run.chart.meta.version} ・ ライフ ${run.sealLife} / ${SealedRoute.life}`),
+    ...(charRes?[charRes.box]:[]),
+    el('p',{class:'muted'},survived?'ボス戦の成績は記録されません。':'マップの入口に戻されます。'),
+    el('div',{class:'ov-btns'},
+      el('button',{class:'btn primary','data-result-back':true,onclick:()=>{closeStage();setTab('senki');senki?.afterBattle({win:survived});}},'戦記へ戻る')));
+  $('#result').hidden=false;UI.resultAt=performance.now();
+}
+// 戦記から戦闘を始める
+function startSenkiBattle(info){
+  if(waitForLibrary())return false;
+  UI.senkiRun={chart:info.chart,clear:info.clear,boss:info.boss,xpMul:info.xpMul,enemy:info.enemy,map:info.mapName,reported:false,win:false};
+  ensureAudio();D=null;runSong(info.chart);return true;
+}
+function senkiCharts(){
+  return Lib.charts.filter(c=>c.set&&!c.set.demo&&!c.set.editorAudio&&typeof c.level==='number'&&['easy','normal','hard','oni','ura'].includes(c.course)&&!c.multiRow&&
+    !isExcluded(c.set)&&!Lib.excludedSets.has(c.set)&&!isLocked(c));
+}
 function danForChart(c){return Lib.dans.find(d=>d.src!=='monthly'&&d.songs[2]===c);}
 
 /* ---------- 条件の計算 ---------- */
@@ -2784,9 +2869,19 @@ window.addEventListener('pagehide',stopMedley);
 window.addEventListener('resize',()=>{if(UI.tab==='medley'&&!document.hidden)drawMedleyTimeline();});
 
 /* ================= 画面: 共通 ================= */
+let senki=null;
+// コンテンツタブにまとめた画面。上のタブは「コンテンツ」1つで、中の切り替えは #contentNav で行う
+const CONTENT_TABS=['senki','dan','streak','training','multi','medley'];
 function setTab(t){if(t==='editor'&&S.noiseEdit!==true)t='settings';if(t==='story'&&!storyOn())t='select';
-  if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t);
-  for(const id of['select','dan','streak','training','multi','medley','records','load','settings','editor','story'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();}
+  if(t==='content')t=CONTENT_TABS.includes(UI.contentTab)?UI.contentTab:'senki';
+  if(CONTENT_TABS.includes(t)){UI.contentTab=t;store.set('kt.contentTab',t);}
+  if(UI.tab==='multi'&&t!=='multi')taikoOnline.cancel();if(t!=='select'){UI.chooseCourse=false;resetRimSequence();stopPreview();}if(t!=='medley')stopMedley();if(t!=='editor')chartEditor.pause();UI.tab=t;
+  const inContent=CONTENT_TABS.includes(t);
+  for(const b of document.querySelectorAll('.tab'))b.classList.toggle('is-on',b.dataset.tab===t||(b.dataset.tab==='content'&&inContent));
+  for(const b of document.querySelectorAll('.subtab'))b.classList.toggle('is-on',b.dataset.tab===t);
+  $('#contentNav').hidden=!inContent;document.body.classList.toggle('senki-tab',t==='senki');
+  for(const id of['select','dan','streak','training','multi','medley','records','load','settings','editor','story','senki'])$('#tab-'+id).hidden=id!==t;refreshAll();if(t==='multi')taikoOnline.visit();
+  senki?.visible(t==='senki');}
 function refreshAll(){renderStoryHome();renderSongList();renderDetail();renderDans();renderStreak();renderTraining();renderMedley();renderRecords();renderLoad();renderSettings();renderPotential();renderCharPicker();if(UI.tab==='editor')chartEditor.open();}
 // ポテンシャル（Arcaea 風）。譜面の定数は ★ の値、スコアは 1,000,000 満点を Arcaea の 10,000,000 換算にして評価する
 // 全良（全特良を含む）のときは、本家と違ってポテンシャルにボーナスを加える
@@ -4205,19 +4300,19 @@ function charEffects(ch,lv,soft){
 function abFor(chart,prac,auto=S.auto){
   const c=selectedChar();if(!c||D||prac||auto||chart.multiRow)return null;
   const soft=chart.course==='easy'||chart.course==='normal',lv=(CHARS_SAVE.prog[c.id]||{lv:1}).lv;
-  return{def:c,lv,fx:charEffects(c,lv,soft),clear:CLEAR[chart.course]};}
+  return{def:c,lv,fx:charEffects(c,lv,soft),clear:clearLine(chart)};}
 // 封印ノーツ（能力）：通常のノーツを確率 p で左右どちらかの封印にする
 function applySeal(targets,p){if(!p)return targets;
   const mark=n=>{if(!n.noise&&Math.random()<p)n.noise=Math.random()<.5?'left':'right';};
   for(const t of targets){if(t.type==='single')mark(t);else for(const n of t.notes)if(canSealNote(t.notes,n))mark(n);}
   return targets;}
 // 通常プレイ後：連打数の記録、獲得判定、経験値、結果カードの作成
-function charAfterPlay(chart,st,clear,res){
+function charAfterPlay(chart,st,clear,res,mul=1){
   if(res.auto||res.prac||isExcluded(chart.set))return null;
   Lib.rollBest[chart.uid]=Math.max(Lib.rollBest[chart.uid]||0,st.roll||0);store.set('kt.rollBest',Lib.rollBest);
   evaluateCharacters();
   const c=selectedChar();if(!c)return null;
-  const gain=1+(clear?1:0)+(st.bad===0?1:0)+(st.ok===0&&st.bad===0?1:0)+(st.score>=950000?1:0);
+  const gain=Math.round((1+(clear?1:0)+(st.bad===0?1:0)+(st.ok===0&&st.bad===0?1:0)+(st.score>=950000?1:0))*mul);
   const p=CHARS_SAVE.prog[c.id]||{lv:1,xp:0};let lv=p.lv,xp=p.xp+gain,up=false;
   while(lv<100&&xp>=charNeed(lv)){xp-=charNeed(lv);lv++;up=true;}
   if(lv>=100)xp=0;
@@ -4573,7 +4668,9 @@ function updateFallingDanHud(now){
 }
 function fallingPlay(){return !onlineRun&&S.falling===true;}
 function openStage(){const menu=$('#stageMenu');menu.textContent=onlineRun?'棄権':'一時停止 Esc';stopPreview();$('#stage').hidden=false;$('#stage').classList.toggle('touch',UI.touch);document.body.classList.add('playing');$('#result').hidden=true;$('#pause').hidden=true;$('#pads').hidden=libraryWait||!UI.touch||fallingPlay();setupFallingDanHud();layoutStage();startLoop();}
-function closeStage(){UI.storyRun=null;if(streak?.phase==='playing')streak=null;stopRecord();if(AUTOALL_FALLING){S.falling=true;AUTOALL_FALLING=null;}songLoad++;libraryWait=false;cancelAnimationFrame(rafId);rafId=0;stopSong();G=null;D=null;onlineRun=null;$('#matchHud').hidden=true;$('#stage').hidden=true;setupFallingDanHud();document.body.classList.remove('playing');refreshAll();}
+function closeStage(){UI.storyRun=null;const senkiAbort=UI.senkiRun&&!UI.senkiRun.reported?UI.senkiRun:null;UI.senkiRun=null;if(streak?.phase==='playing')streak=null;stopRecord();if(AUTOALL_FALLING){S.falling=true;AUTOALL_FALLING=null;}songLoad++;libraryWait=false;cancelAnimationFrame(rafId);rafId=0;stopSong();G=null;D=null;onlineRun=null;$('#matchHud').hidden=true;$('#stage').hidden=true;setupFallingDanHud();document.body.classList.remove('playing');refreshAll();
+  // 戦記の戦闘を途中でやめたときは負けと同じ扱い（マップの入口に戻る）
+  if(senkiAbort){senkiAbort.reported=true;setTab('senki');senki?.afterBattle({win:false});}}
 function startLoop(){if(!rafId){lastStageFrame=null;stageDrawDeferred=false;stageLightUntil=0;rafId=requestAnimationFrame(frame);}}
 function stopSong(){if(G&&G.src){try{G.src.stop();}catch(e){}G.src=null;}}
 function fadeMusic(sec){if(!G||!G.gain||!AC)return;try{const g=G.gain.gain;g.cancelScheduledValues(AC.currentTime);g.setValueAtTime(g.value,AC.currentTime);g.linearRampToValueAtTime(0,AC.currentTime+sec);G.src.stop(AC.currentTime+sec+.05);}catch(e){}}
@@ -4643,8 +4740,11 @@ async function runSong(chart,prac,streakRun=null,bot=false){
   // ストーリーのボス曲はハードモード（封印ハードモードと同じライフ制）。
   const storyRun=UI.storyRun;
   if(storyRun?.boss&&storyRun.key===chart.set.key&&!prac&&!D&&!streakRun&&!bot){G.sealLife=SealedRoute.life;G.storyBoss=storyRun;}
+  // 戦記の戦闘。ボスはハードゲージ（封印ハードモードと同じライフ制）
+  const senkiRun=UI.senkiRun?.chart===chart&&!prac&&!D&&!streakRun&&!bot?UI.senkiRun:null;
+  if(senkiRun){G.senki=senkiRun;if(senkiRun.boss){G.sealLife=SealedRoute.life;G.senkiBoss=senkiRun;}}
   layoutStage();
-  if(!bot&&!isExcluded(chart.set)&&!prac&&!D&&!streakRun&&!G.storyBoss){
+  if(!bot&&!isExcluded(chart.set)&&!prac&&!D&&!streakRun&&!G.storyBoss&&!G.senki){
     const pot=calcPotential();
     const routes=G.auto?[]:chart.set.charts.filter(c=>c.sealedSource===chart&&!isSealedUnlocked(c)&&pot>=SealedRoute.minPotentialOf(c.sealedRoute));
     if(routes.length){
@@ -4737,6 +4837,7 @@ function finishSealedRun(run){
 function finishSong(){if(!G||G.finished)return;G.finished=true;if(G.sealLife===0)stopSong();else fadeMusic(G.streak ? .35 : .8);
   if(G.trainee){finishTraining(G);return;}
   if(G.storyBoss){finishStoryBoss(G);return;}
+  if(G.senkiBoss){finishSenkiBoss(G);return;}
   if(G.sealLife!=null){finishSealedRun(G);return;}
   if(G.streak){finishStreakSong(G);return;}
   if(G.match){taikoOnline.finish();return;}
@@ -4744,12 +4845,12 @@ function finishSong(){if(!G||G.finished)return;G.finished=true;if(G.sealLife===0
   const res={chart:G.chart,st:G.st,auto:G.auto,win:G.win,prac:G.prac};const alive=()=>G===finishedRun&&!$('#stage').hidden;
   if(G.prac?.weakness){setTimeout(()=>{if(alive())showWeaknessResult(res,finishedRun.targets);},900);return;}
   if(G.prac){const pr=G.prac;if(pr.loop){pr.n=(pr.n||1)+1;setTimeout(()=>{if(alive()&&G&&G.prac===pr)runSong(G.chart,pr);},700);}else setTimeout(()=>{if(alive())showResult(res);},900);return;}
-  if(!isExcluded(G.chart.set)&&!D&&!G.auto){
+  if(!isExcluded(G.chart.set)&&!D&&!G.auto&&!G.senki){
     const exercise=detectWeakness(G.chart,G.targets,G.st);
     if(exercise)res.weakness={...exercise,targets:G.targets};
   }
   const cs={stats:{chordNotes:G.st.chordNotes}};
-  let stamp=D?.failCond?'danfail':crownFor(G.st,cs,!!D||G.st.gauge>=CLEAR[G.chart.course]);
+  let stamp=D?.failCond?'danfail':crownFor(G.st,cs,!!D||G.st.gauge>=clearLine(G.chart));
   if(D&&stamp==='clear')stamp=null;
   if(!D&&!stamp)stamp='fail';
   if(stamp)fxStamp(stamp);const delay=stamp?2400:900;
@@ -4760,8 +4861,8 @@ function pauseGame(){if(!G||G.match||G.paused||G.finished||!AC)return;G.paused=t
   AC.suspend();
   const pb=$('#pauseBtns');pb.innerHTML='';
   pb.append(el('button',{class:'btn primary',onclick:resumeGame},'続ける'));
-  if(!D&&!G.trainee&&!G.streak&&G.sealLife==null)pb.append(el('button',{class:'btn',onclick:()=>{const c=G.chart,pr=G.prac;$('#pause').hidden=true;AC.resume();stopSong();runSong(c,pr);}},G.prac?'区間のはじめから':'はじめから'));
-  pb.append(el('button',{class:'btn ghost',onclick:()=>{AC.resume();closeStage();}},D?'段位をやめる':G.trainee?'育成へ戻る':G.streak?'鬼レンチャンをやめる':'曲選択へ戻る'));
+  if(!D&&!G.trainee&&!G.streak&&!G.senki&&G.sealLife==null)pb.append(el('button',{class:'btn',onclick:()=>{const c=G.chart,pr=G.prac;$('#pause').hidden=true;AC.resume();stopSong();runSong(c,pr);}},G.prac?'区間のはじめから':'はじめから'));
+  pb.append(el('button',{class:'btn ghost',onclick:()=>{AC.resume();closeStage();}},D?'段位をやめる':G.trainee?'育成へ戻る':G.streak?'鬼レンチャンをやめる':G.senki?'戦闘をやめる（負け扱い）':'曲選択へ戻る'));
   if(DBG)pb.append(el('button',{class:'btn small',onclick:saveTapTrace},'入力ログを保存'));
   $('#pause').hidden=false;}
 function resumeGame(){if(!G||!G.paused)return;$('#pause').hidden=true;const run=G;let done=false;
@@ -4920,7 +5021,11 @@ function showWeaknessResult(res,targets){
   $('#result').hidden=false;UI.resultAt=performance.now();next.focus({preventScroll:true});
 }
 
-function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res;const potBefore=calcPotential();const clear=st.gauge>=CLEAR[chart.course];const crown=crownFor(st,{stats:{chordNotes:st.chordNotes}},clear);
+function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res;const potBefore=calcPotential();const clear=st.gauge>=clearLine(chart);const crown=crownFor(st,{stats:{chordNotes:st.chordNotes}},clear);
+  // 戦記の戦闘：敵ごとのクリアラインで撃破を判定。自己ベストはスコアと、フルコンボ以上の王冠だけ記録する
+  const senkiRun=UI.senkiRun?.chart===chart&&!res.prac&&!D?UI.senkiRun:null;
+  const recCrown=senkiRun?(c=>(CROWN_RANK[c]||0)>=2?c:null)(crownFor(st,{stats:{chordNotes:st.chordNotes}},st.gauge>=CLEAR[chart.course])):crown;
+  if(senkiRun){senkiRun.win=clear&&!res.auto;senkiRun.reported=true;}
   const excluded=isExcluded(chart.set);
   // ストーリーの曲：ノルマクリアでキオクが戻る。
   let storyNote=null;const storyRun=UI.storyRun?.key===chart.set.key&&!UI.storyRun.boss&&!res.prac&&!D?UI.storyRun:null;
@@ -4931,9 +5036,9 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
     else storyNote=res.auto?'オート演奏ではキオクは戻りません':clear&&storyRun.part.need.maxBad!=null?`ノルマ未達成（不可${storyRun.part.need.maxBad}個以下）`:'ノルマクリアならず……';
   }
   let newBest=false;const prevBest=(Lib.best[chart.uid]||{}).score||0;
-  if(!excluded&&!res.auto&&!res.prac){markPlayed(chart.set);const b=Lib.best[chart.uid]||{score:0,crown:null};const nb={score:Math.max(b.score,st.score),crown:(CROWN_RANK[crown]||0)>(CROWN_RANK[b.crown]||0)?crown:b.crown,potZen:st.score>b.score?ZEN_CROWNS.includes(crown):!!b.potZen};newBest=st.score>b.score;Lib.best[chart.uid]=nb;store.set('kt.best',Lib.best);
+  if(!excluded&&!res.auto&&!res.prac){markPlayed(chart.set);const b=Lib.best[chart.uid]||{score:0,crown:null};const nb={score:Math.max(b.score,st.score),crown:(CROWN_RANK[recCrown]||0)>(CROWN_RANK[b.crown]||0)?recCrown:b.crown,potZen:st.score>b.score?ZEN_CROWNS.includes(crown):!!b.potZen};newBest=st.score>b.score;Lib.best[chart.uid]=nb;store.set('kt.best',Lib.best);
     Lib.recent=[...(Lib.recent||[]),{uid:chart.uid,score:st.score,zen:ZEN_CROWNS.includes(crown),t:Date.now()}].slice(-30);store.set('kt.recent',Lib.recent);}
-  const charRes=charAfterPlay(chart,st,clear,res),charBox=charRes?charRes.box:null;
+  const charRes=charAfterPlay(chart,st,clear,res,senkiRun?.win?senkiRun.xpMul:1),charBox=charRes?charRes.box:null;
   // ポテンシャルの前後（記録したプレイのみ表示）
   const potAfter=calcPotential(),potD=Math.round((potAfter-potBefore)*100)/100;
   const potLine=excluded||res.auto||res.prac?null:el('p',{class:'res-note'},potD===0?`ポテンシャル ${potAfter.toFixed(2)}（変わらず）`:`ポテンシャル ${potBefore.toFixed(2)} → ${potAfter.toFixed(2)}（${potD>0?'+':''}${potD.toFixed(2)}）`);
@@ -4948,11 +5053,15 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
         excluded?el('div',{class:'best dim'},'失格曲のため記録していません'):res.prac?el('div',{class:'best dim'},`練習モード（×${res.prac.rate}・${fmtTime(res.prac.from)}〜${fmtTime(res.prac.to)}）のため記録していません`):res.auto?el('div',{class:'best dim'},'オート演奏のため記録していません'):newBest?el('div',{class:'best'},`自己ベスト更新（前回 ${fmtNum(prevBest)}）`):el('div',{class:'best dim'},`ベスト ${fmtNum(prevBest)}`),
         charBox,
         potLine,storyNote?el('p',{class:'res-note story-unlock'+(storyRun?.ok?'':' is-miss')},storyNote):null,
-        el('div',{class:'gwrap'},el('div',{class:'glab'},el('span',null,`魂ゲージ（クリア ${CLEAR[chart.course]/100}%）`),el('b',null,(st.gauge/100).toFixed(1)+'%')),
-          el('div',{class:'gbar'},el('i',{style:`--w:${(st.gauge/100).toFixed(1)}%`}),el('b',{style:`--c:${CLEAR[chart.course]/100}%`})))),
+        senkiRun?el('p',{class:'res-note senki-note'+(senkiRun.win?'':' is-miss')},senkiRun.win?`撃破！ ${senkiRun.enemy} をたおした（キャラ経験値 ${senkiRun.xpMul}倍）`:res.auto?'オート演奏では撃破になりません':`撃破ならず……（撃破条件 魂ゲージ ${clearLine(chart)/100}%）`):null,
+        el('div',{class:'gwrap'},el('div',{class:'glab'},el('span',null,`魂ゲージ（${senkiRun?'撃破':'クリア'} ${clearLine(chart)/100}%）`),el('b',null,(st.gauge/100).toFixed(1)+'%')),
+          el('div',{class:'gbar'},el('i',{style:`--w:${(st.gauge/100).toFixed(1)}%`}),el('b',{style:`--c:${clearLine(chart)/100}%`})))),
       el('div',{class:'res-right'},judgeRows(st,st.notes,st.chordNotes),histBlock(st,res.win||WIN_HARD))));
   if(res.weakness)card.append(weaknessOffer(res));
-  if(storyRun)card.append(el('div',{class:'ov-btns'},
+  if(senkiRun)card.append(el('div',{class:'ov-btns'},
+    el('button',{class:'btn primary','data-result-back':true,onclick:()=>{closeStage();setTab('senki');senki?.afterBattle({win:senkiRun.win});}},'戦記へ戻る'),
+    el('span',{class:'res-keys'},'ドン・カで戦記へ戻る')));
+  else if(storyRun)card.append(el('div',{class:'ov-btns'},
     el('button',{class:'btn primary','data-result-back':true,onclick:()=>{closeStage();resumeStoryAfterPlay(storyRun,storyRun.ok);}},'ストーリーへ'),
     el('button',{class:'btn',onclick:()=>{$('#result').hidden=true;runSong(chart,res.prac);}},'もう一度'),
     el('span',{class:'res-keys'},'ドン・カでストーリーへ')));
@@ -5766,7 +5875,7 @@ function sealedEntranceProgress(pn){
   return clamp((pn-(G.fx.sealedAt??-Infinity))/SEALED_ENTRANCE_MS,0,1);
 }
 function sealedHudLabel(pn){
-  if(G?.storyBoss)return 'BOSS HARD';
+  if(G?.storyBoss||G?.senkiBoss)return 'BOSS HARD';
   return sealedEntranceProgress(pn)<1?'封印へ移行':'封印 HARD';
 }
 function drawSealedEntrance(pn,top,bottom,vertical=false){
@@ -5807,7 +5916,7 @@ function drawHud(now,pn){const c=ctx,W=view.W,g=G,C=COURSES[g.chart.course],gz=v
   if(g.prac?.weakness){c.font=`700 12px ${FB}`;c.fillText(weaknessRoundLabel(g.prac.weakness),16,92);}
   g.fx.scorePops=g.fx.scorePops.filter(p=>pn-p.t<650);const sp=g.fx.scorePops[g.fx.scorePops.length-1];
   if(sp){const dt=pn-sp.t;c.globalAlpha=1-dt/650;c.font=`600 13px ${FN}`;c.fillStyle='#f6c35c';c.fillText('+'+fmtNum(sp.v),26+sw,68-dt*.015);c.globalAlpha=1;}
-  let clearV=CLEAR[g.chart.course]/10000;if(D){const gc=D.conds.find(x=>x.key==='gauge');clearV=gc?gc.red.v/100:0;}
+  let clearV=clearLine(g.chart)/10000;if(D){const gc=D.conds.find(x=>x.key==='gauge');clearV=gc?gc.red.v/100:0;}
   if(g.sealLife!=null)clearV=0;
   const v=g.sealLife!=null?g.sealLife/SealedRoute.life:st.gauge/10000;if(clearV>0&&v>=clearV&&!g.normaAt)g.normaAt=pn;drawGauge(v,clearV,pn);
   const na=pn-(g.normaAt||-1e9);if(na<1600){const a=na<200?na/200:na>1200?1-(na-1200)/400:1,gx=gz.x+gz.w*clearV,s=REDUCED?1:1+(1-easeOut(Math.min(1,na/250)))*.6;
@@ -5837,7 +5946,7 @@ function drawArcadeHud(now,pn){
   c.strokeText(fmtNum(g.disp),11,L.top-12);c.fillText(fmtNum(g.disp),11,L.top-12);
   const condition=D?.conds.find(x=>x.key==='gauge');
   if(g.sealLife!=null)drawGauge(g.sealLife/SealedRoute.life,0,pn);
-  else drawGauge(st.gauge/10000,condition?condition.red.v/100:CLEAR[g.chart.course]/10000,pn);
+  else drawGauge(st.gauge/10000,condition?condition.red.v/100:clearLine(g.chart)/10000,pn);
   c.restore();
 }
 function drawGauge(v,clearV,pn){const c=ctx,{x,y,w,h}=view.gauge,full=v>=.9999,hard=G.sealLife!=null;
@@ -6096,7 +6205,7 @@ $('#guide').addEventListener('click',e=>{if(e.target.id==='guide')closeGuide();}
 $('#tsGuide').addEventListener('click',e=>{e.stopPropagation();dismissTitle();openGuide();});
 
 /* ================= イベント ================= */
-for(const b of document.querySelectorAll('.tab'))b.addEventListener('click',()=>setTab(b.dataset.tab));
+for(const b of document.querySelectorAll('.tab,.subtab'))b.addEventListener('click',()=>setTab(b.dataset.tab));
 $('#danMonthly').addEventListener('click',()=>{UI.danMode='monthly';renderDans();});
 $('#danKasane').addEventListener('click',()=>{UI.danMode='kasane';renderDans();});
 $('#filter').addEventListener('keydown',async event=>{
@@ -6709,6 +6818,15 @@ const chartEditor=createKasaneEditor({
   readDraft:()=>IDB.tx('readonly',s=>s.get('editor-draft'),'repository'),
   async test(chart){if(waitForLibrary())return;ensureAudio();D=null;await runSong(chart,{from:0,to:chart.length,rate:1,loop:false});}
 });
+senki=createSenki({
+  root:$('#senkiRoot'),charts:senkiCharts,toast:(m)=>toast(m),levelText,courseOf:c=>COURSES[c.course]||COURSES.oni,clearBase:c=>CLEAR[c.course],
+  character:()=>{const c=selectedChar();return c?{name:c.name,image:c.image}:null;},
+  ready:()=>!libraryBooting&&!repositoryLoading&&!libraryImports,
+  inBattle:()=>!$('#stage').hidden,
+  pcOnly:()=>!matchMedia('(any-pointer: fine)').matches,
+  startBattle:info=>{if(!startSenkiBattle(info))senki.afterBattle({win:false});},
+});
+if(UI.tab==='senki')senki.visible(true);
 (async function boot(){
   addDemos();resolveAll();UI.selSet='demo-kasane';refreshAll();renderTitleStat();
   const hasStorage=await IDB.open();await restoreMedleyTones();

@@ -1,0 +1,14 @@
+# 戦記のマップ定義（1行1マップ。行頭 # はコメント）
+# id: 英数字（senki_songs.csv の map 列と対応）
+# name: 表示名 / theme: 見た目と敵の種類（meadow harbor festival haunted starry snow cyber void のどれか）
+# x,y: マップの並び（隣り合う座標どうしが端の門でつながる。y は小さいほど北）
+# level_min,level_max: このマップで出る難易度（★）のおおよその範囲。安全な場所ほど min、危険な場所ほど max に近づく
+id,name,theme,x,y,level_min,level_max
+hanano,はじまりの花野,meadow,0,0,1,5
+minato,夕凪の湊町,harbor,-1,0,2,6
+yoimiya,宵宮の城下町,festival,1,0,4,8
+kirinaki,霧哭きの古森,haunted,0,1,5,9
+hoshimi,星見の天文高原,starry,0,-1,5,9
+hyosho,白銀の氷晶原,snow,-1,-1,6,10
+denno,電脳研究都市,cyber,2,0,7,11
+saihate,終焉の最果て,void,1,-1,9,12

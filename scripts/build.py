@@ -230,7 +230,7 @@ def build(output):
     output.mkdir(parents=True, exist_ok=True)
     for name in ['index.html', 'tap-test.html', 'difficulty.js', 'weakness.js', 'editor.js', 'editor.css', 'editor-tempo.js', 'beatmap.js',
                  'multiplayer-rules.js', 'multiplayer-peer.js', 'multiplayer-client.js', 'oni-streak.js', 'sealed-route.js', 'restricted-songs.js',
-                 'dan-dojo.js', 'story.js', 'training.js']:
+                 'dan-dojo.js', 'story.js', 'training.js', 'senki.js', 'senki-net.js']:
         shutil.copy2(ROOT / name, output / name)
     shutil.copytree(ROOT / 'vendor', output / 'vendor', dirs_exist_ok=True)
     assets = output / 'content'
@@ -241,6 +241,11 @@ def build(output):
     for name in ['folders.json', 'characters.csv', 'story.json']:
         if (CONTENT / name).is_file():
             shutil.copy2(CONTENT / name, assets / name)
+    # 戦記のマップ定義と曲の割り当て（サイト上で読み込んで使う）
+    (assets / 'csv').mkdir(exist_ok=True)
+    for name in ['senki_maps.csv', 'senki_songs.csv']:
+        if (CONTENT / 'csv' / name).is_file():
+            shutil.copy2(CONTENT / 'csv' / name, assets / 'csv' / name)
 
     rules = shared_csv(CONTENT / 'csv/charts.csv')
     noise_path = CONTENT / 'noise.json'
