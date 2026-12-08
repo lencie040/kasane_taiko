@@ -530,11 +530,11 @@ function createSenki(host){
   const E=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
   const wrap=E('div','sk-wrap'),cv=E('canvas','sk-gl'),ui=E('canvas','sk-ui'),hud=E('div','sk-hud'),mapName=E('div','sk-map'),danger=E('div','sk-danger'),
     online=E('div','sk-online'),miniBox=E('div','sk-mini'),miniCv=E('canvas','sk-mini-cv'),miniInfo=E('div','sk-mini-info'),help=E('div','sk-help'),
-    bannerEl=E('div','sk-banner'),encEl=E('div','sk-enc'),fadeEl=E('div','sk-fade'),msgEl=E('div','sk-msg'),kills=E('div','sk-kills');
+    bannerEl=E('div','sk-banner'),encEl=E('div','sk-enc'),fadeEl=E('div','sk-fade'),msgEl=E('div','sk-msg'),kills=E('div','sk-kills'),dash=E('div','sk-dash','ダッシュ ON');
   miniCv.width=miniCv.height=360;
-  const HELP='WASD・矢印キー：移動　Ctrl：ダッシュ　Shift：マウス固定 ON/OFF　ドラッグ：視点　ホイール：ズーム';
+  const HELP='WASD・矢印キー：移動　Ctrl：ダッシュ ON/OFF　Shift：マウス固定 ON/OFF　ドラッグ：視点　ホイール：ズーム';
   help.textContent=HELP;
-  hud.append(mapName,danger,kills,online);miniBox.append(miniCv,miniInfo);encEl.hidden=true;msgEl.hidden=true;
+  hud.append(mapName,danger,kills,online,dash);dash.hidden=true;miniBox.append(miniCv,miniInfo);encEl.hidden=true;msgEl.hidden=true;
   wrap.append(cv,ui,hud,miniBox,help,bannerEl,encEl,fadeEl,msgEl);wrap.tabIndex=0;root.append(wrap);
   const uictx=ui.getContext('2d'),mctx=miniCv.getContext('2d');
 
@@ -688,6 +688,8 @@ function createSenki(host){
   const active=()=>visible&&!host.inBattle()&&!document.querySelector('dialog[open]')&&!document.hidden;
   const MOVE={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
   const RUN=['ControlLeft','ControlRight'];
+  let running=false;
+  function setDash(on){running=on;dash.hidden=!on;}
   window.addEventListener('keydown',e=>{
     if(!active())return;const ae=document.activeElement;if(ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable))return;
     // Ctrl はダッシュに使うので、Ctrl+移動キーはそのまま受け取る（Cmd・Alt との組み合わせはブラウザに任せる）
@@ -695,7 +697,9 @@ function createSenki(host){
     if(e.ctrlKey&&!MOVE[e.code]&&!RUN.includes(e.code)&&e.code!=='KeyQ'&&e.code!=='KeyE')return;
     if(state==='encounter'&&(e.key==='Enter'||e.code==='Space')){e.preventDefault();if(!e.repeat)beginBattle();return;}
     if(e.code==='ShiftLeft'||e.code==='ShiftRight'){e.preventDefault();if(!e.repeat&&state==='roam')toggleLock();return;}
-    if(MOVE[e.code]||RUN.includes(e.code)||e.code==='KeyQ'||e.code==='KeyE'){e.preventDefault();keys.add(e.code);}
+    // Ctrl はダッシュの切り替え（押すたびに ON/OFF）
+    if(RUN.includes(e.code)){e.preventDefault();if(!e.repeat)setDash(!running);return;}
+    if(MOVE[e.code]||e.code==='KeyQ'||e.code==='KeyE'){e.preventDefault();keys.add(e.code);}
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('blur',()=>keys.clear());
@@ -704,7 +708,7 @@ function createSenki(host){
   function toggleLock(){if(document.pointerLockElement===cv)document.exitPointerLock();else{try{const r=cv.requestPointerLock();r?.catch?.(()=>{});}catch{}}}
   function unlock(){if(document.pointerLockElement===cv)document.exitPointerLock();}
   document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;wrap.classList.toggle('is-locked',locked);
-    help.textContent=locked?'マウス固定中：マウスで視点　Shift・Esc で解除　WASD：移動　Ctrl：ダッシュ':HELP;});
+    help.textContent=locked?'マウス固定中：マウスで視点　Shift・Esc で解除　WASD：移動　Ctrl：ダッシュ ON/OFF':HELP;});
   document.addEventListener('pointerlockerror',()=>{if(!visible)return;help.textContent='マウス固定を使えませんでした（このブラウザでは許可されていないか、解除した直後です）';clearTimeout(help._t);help._t=setTimeout(()=>{if(!locked)help.textContent=HELP;},3500);});
   document.addEventListener('mousemove',e=>{if(!locked)return;cam.yaw-=e.movementX*.0032;cam.pitch=clamp(cam.pitch+e.movementY*.0026,.08,1.15);});
   let drag=null;
@@ -728,7 +732,7 @@ function createSenki(host){
     if(keys.has('KeyQ'))cam.yaw+=dt*1.8;if(keys.has('KeyE'))cam.yaw-=dt*1.8;
     player.moving=false;
     if(state==='roam'&&(f||s)){
-      const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),run=keys.has('ControlLeft')||keys.has('ControlRight');
+      const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),run=running;
       let mx=-sy*f+cy*s,mz=-cy*f-sy*s;const l=Math.hypot(mx,mz);mx/=l;mz/=l;const sp=(run?10:6)*dt;
       if(moveEntity(player,mx*sp,mz*sp,.6))player.moving=true;if(s)player.face=s>0?1:-1;
     }
@@ -952,7 +956,7 @@ function createSenki(host){
     afterBattle(r){afterBattle(r||{win:false});},
     get state(){return state;},
     // テスト用
-    _debug:{get world(){return world;},player,enemies:()=>enemies,cam,startEncounter,travel:dir=>{const g=world.gates.find(x=>x.dir===dir);if(g)travel(g);},goto:(id,at)=>enterMap(mapById(id),at),remote,net,step:(dt,k=1)=>{for(let i=0;i<k;i++){time+=dt;if(fade){fade.t+=dt;if(!fade.done&&fade.t>=.4){fade.done=true;fade.mid();}if(fade.t>=.9)fade=null;}update(dt);}},get locked(){return locked;}},
+    _debug:{get world(){return world;},player,enemies:()=>enemies,cam,startEncounter,travel:dir=>{const g=world.gates.find(x=>x.dir===dir);if(g)travel(g);},goto:(id,at)=>enterMap(mapById(id),at),remote,net,step:(dt,k=1)=>{for(let i=0;i<k;i++){time+=dt;if(fade){fade.t+=dt;if(!fade.done&&fade.t>=.4){fade.done=true;fade.mid();}if(fade.t>=.9)fade=null;}update(dt);}},get locked(){return locked;},get running(){return running;}},
   };
 }
 if(typeof module!=='undefined')module.exports={SenkiCore,buildSenkiWorld};
