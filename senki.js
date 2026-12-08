@@ -518,7 +518,7 @@ function buildSenkiWorld(def,maps){
 function createSenki(host){
   const K=SenkiCore,{clamp,lerp,hex,M4}=K;
   const root=host.root,SAVE_KEY='kt.senki';
-  const save=Object.assign({map:null,x:null,z:null,yaw:0,kills:0,boss:{}},(()=>{try{return JSON.parse(localStorage.getItem(SAVE_KEY))||{};}catch{return{};}})());
+  const save=Object.assign({map:null,x:null,z:null,yaw:0,kills:0,boss:{},visited:[]},(()=>{try{return JSON.parse(localStorage.getItem(SAVE_KEY))||{};}catch{return{};}})());
   const writeSave=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch{}};
   let maps=null,songs={},world=null,visible=false,raf=0,last=0,time=0,gl=null,progs=null,bufs={},tex={},state='roam',encounter=null,fade=null;
   let loadErr=null,loading=null;
@@ -532,11 +532,68 @@ function createSenki(host){
     online=E('div','sk-online'),miniBox=E('div','sk-mini'),miniCv=E('canvas','sk-mini-cv'),miniInfo=E('div','sk-mini-info'),help=E('div','sk-help'),
     bannerEl=E('div','sk-banner'),encEl=E('div','sk-enc'),fadeEl=E('div','sk-fade'),msgEl=E('div','sk-msg'),kills=E('div','sk-kills'),dash=E('div','sk-dash','ダッシュ ON');
   miniCv.width=miniCv.height=360;
-  const HELP='WASD・矢印キー：移動　Ctrl：ダッシュ ON/OFF　Shift：マウス固定 ON/OFF　ドラッグ：視点　ホイール：ズーム';
+  const HELP='WASD・矢印キー：移動　Ctrl：ダッシュ ON/OFF　Shift：マウス固定 ON/OFF　M：全体マップ　ドラッグ：視点　ホイール：ズーム';
   help.textContent=HELP;
   hud.append(mapName,danger,kills,online,dash);dash.hidden=true;miniBox.append(miniCv,miniInfo);encEl.hidden=true;msgEl.hidden=true;
   wrap.append(cv,ui,hud,miniBox,help,bannerEl,encEl,fadeEl,msgEl);wrap.tabIndex=0;root.append(wrap);
   const uictx=ui.getContext('2d'),mctx=miniCv.getContext('2d');
+  miniCv.title='クリックで全体マップ（M）';
+
+  /* --- 全体マップ（ミニマップのクリックか M キーで開く） --- */
+  const worldEl=E('div','sk-world'),wPanel=E('div','sk-world-panel'),wHead=E('div','sk-world-head'),wStage=E('div','sk-world-stage'),
+    wFoot=E('div','sk-world-foot'),wClose=E('button','sk-world-close','×');
+  wClose.type='button';wClose.title='閉じる（M・Esc）';wClose.setAttribute('aria-label','閉じる');
+  wHead.append(E('b',null,'ワールドマップ'),E('span',null,'M・Esc で閉じる'),wClose);
+  wPanel.append(wHead,wStage,wFoot);worldEl.append(wPanel);worldEl.hidden=true;wrap.append(worldEl);
+  let worldOpen=false;const worldInfo=new Map();
+  // 他のマップの地図は開いたときに一度だけ作って覚えておく（地形の形は毎回同じ）
+  function infoFor(def){
+    if(world&&def.id===world.def.id)return world;
+    let w=worldInfo.get(def.id);if(!w){const b=buildSenkiWorld(def,maps);w={mini:b.mini,gates:b.gates,core:b.core,theme:b.theme};worldInfo.set(def.id,w);}
+    return w;}
+  function star(c,x,y,r,fill,line){c.fillStyle=fill;c.strokeStyle=line;c.lineWidth=r*.28;c.beginPath();
+    for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*2/5,a2=a+Math.PI/5;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);c.lineTo(x+Math.cos(a2)*r*.42,y+Math.sin(a2)*r*.42);}c.closePath();c.fill();c.stroke();}
+  function drawThumb(cvs,def,here){
+    const w=infoFor(def),c=cvs.getContext('2d'),S=cvs.width,sc=S/K.MAP,toM=(x,z)=>[(x+K.H)*sc,(z+K.H)*sc];
+    c.imageSmoothingEnabled=true;c.drawImage(w.mini,0,0,S,S);
+    const [bx,bz]=toM(w.core.x,w.core.z),g=c.createRadialGradient(bx,bz,0,bx,bz,S*.6);g.addColorStop(0,'rgba(255,40,60,.34)');g.addColorStop(1,'rgba(255,40,60,0)');c.fillStyle=g;c.fillRect(0,0,S,S);
+    for(const gt of w.gates){const [x,z]=toM(gt.x,gt.z);c.fillStyle='#7af0ff';c.strokeStyle='#0b1830';c.lineWidth=S*.012;c.beginPath();c.arc(x,z,S*.03,0,7);c.fill();c.stroke();}
+    star(c,bx,bz,S*.05,'#ffd447','#5a0a1a');
+    if(here){const [px,pz]=toM(player.x,player.z),r=S*.05;c.save();c.translate(px,pz);c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.arc(0,0,r*1.9,0,7);c.fill();
+      c.rotate(-cam.yaw);c.fillStyle='#fff';c.strokeStyle='#ae2039';c.lineWidth=r*.3;c.beginPath();c.moveTo(0,-r);c.lineTo(r*.68,r*.68);c.lineTo(0,r*.34);c.lineTo(-r*.68,r*.68);c.closePath();c.fill();c.stroke();c.restore();}
+  }
+  function buildWorldMap(){
+    const xs=maps.map(m=>m.x),ys=maps.map(m=>m.y),x0=Math.min(...xs),y0=Math.min(...ys),cols=Math.max(...xs)-x0+1,rows=Math.max(...ys)-y0+1;
+    const GAP=.2,availW=Math.max(200,wrap.clientWidth-64),availH=Math.max(160,wrap.clientHeight-124);
+    const T=Math.floor(Math.min(260,availW/(cols+(cols-1)*GAP),availH/(rows+(rows-1)*GAP))),G=Math.round(T*GAP);
+    wStage.replaceChildren();wStage.style.cssText=`width:${cols*T+(cols-1)*G}px;height:${rows*T+(rows-1)*G}px;--t:${T}px`;
+    const pos=m=>[(m.x-x0)*(T+G),(m.y-y0)*(T+G)],at=(x,y)=>maps.find(m=>m.x===x&&m.y===y);
+    // 隣どうしをつなぐ道（門は辺の真ん中にある）
+    for(const m of maps)for(const [dx,dy] of [[1,0],[0,1]]){const n=at(m.x+dx,m.y+dy);if(!n)continue;const [l,t]=pos(m),bar=E('div','sk-world-link'+(dx?' is-h':' is-v'));
+      bar.style.cssText=dx?`left:${l+T-6}px;top:${t+T/2-5}px;width:${G+12}px`:`left:${l+T/2-5}px;top:${t+T-6}px;height:${G+12}px`;wStage.append(bar);}
+    const visited=new Set(save.visited||[]);let bossDone=0;
+    for(const m of maps){const here=world&&m.id===world.def.id,known=here||visited.has(m.id),kills=save.boss?.[m.id]||0,info=infoFor(m),T0=K.THEMES[m.theme]||info.theme;
+      if(kills)bossDone++;
+      const tile=E('div','sk-world-tile'+(here?' is-here':'')+(known?'':' is-new')),[l,t]=pos(m);
+      tile.style.cssText=`left:${l}px;top:${t}px;--acc:${(T0.sky||['#888','#ccc'])[1]}`;
+      const cvs=E('canvas');cvs.width=cvs.height=Math.min(512,Math.round(T*(window.devicePixelRatio||1)));drawThumb(cvs,m,here);
+      const cap=E('div','sk-world-cap');cap.append(E('b',null,m.name),E('span','sk-world-lv',`★${m.min}〜${m.max}`),
+        E('span','sk-world-boss'+(kills?' is-done':''),kills?`★ ボス撃破 ×${kills}`:`ボス：${info.theme.boss.name}`));
+      tile.append(cvs,cap);if(here)tile.append(E('div','sk-world-here','現在地'));else if(!known)tile.append(E('div','sk-world-here is-new','未踏'));
+      tile.title=`${m.name}　難易度 ★${m.min}〜${m.max}\nボス：${info.theme.boss.name}${kills?`（撃破 ${kills} 回）`:''}\nテーマ曲 ${(songs[m.id]||[]).length} 曲`;
+      wStage.append(tile);}
+    wFoot.replaceChildren(E('span','is-me','現在地'),E('span','is-gate','ゲート'),E('span','is-boss','ボス'),E('span','is-new','未踏（暗く表示）'),
+      E('b',null,`撃破数 ${save.kills||0}　ボス撃破 ${bossDone}/${maps.length} マップ`));
+  }
+  function openWorld(){
+    if(worldOpen||!world||!maps||state!=='roam'||fade)return;
+    worldOpen=true;keys.clear();unlock();buildWorldMap();worldEl.hidden=false;help.hidden=true;wClose.focus({preventScroll:true});
+  }
+  function closeWorld(){if(!worldOpen)return;worldOpen=false;worldEl.hidden=true;help.hidden=false;wrap.focus({preventScroll:true});}
+  miniCv.addEventListener('click',()=>{if(worldOpen)closeWorld();else openWorld();});
+  wClose.addEventListener('click',closeWorld);
+  worldEl.addEventListener('click',e=>{if(e.target===worldEl)closeWorld();});
+  window.addEventListener('resize',()=>{if(worldOpen)buildWorldMap();});
 
   /* --- 通信 --- */
   const net=typeof createSenkiNet==='function'?createSenkiNet({
@@ -618,7 +675,7 @@ function createSenki(host){
     player.x=p.x;player.z=p.z;player.y=world.height(p.x,p.z);player.invuln=2.5;
     if(at?.yaw!=null)cam.yaw=at.yaw;
     entryPoint={x:p.x,z:p.z,yaw:cam.yaw};
-    save.map=def.id;save.x=p.x;save.z=p.z;writeSave();
+    save.map=def.id;save.x=p.x;save.z=p.z;if(!(save.visited||(save.visited=[])).includes(def.id))save.visited.push(def.id);writeSave();
     spawnEnemies();initParticles();remote.clear();
     mapName.textContent=def.name;
     miniInfo.replaceChildren(E('b',null,def.name),E('span',null,`難易度 ★${def.min}〜${def.max}`));
@@ -696,6 +753,9 @@ function createSenki(host){
     if(e.metaKey||e.altKey)return;
     if(e.ctrlKey&&!MOVE[e.code]&&!RUN.includes(e.code)&&e.code!=='KeyQ'&&e.code!=='KeyE')return;
     if(state==='encounter'&&(e.key==='Enter'||e.code==='Space')){e.preventDefault();if(!e.repeat)beginBattle();return;}
+    if(e.code==='KeyM'&&!e.ctrlKey){e.preventDefault();if(!e.repeat){if(worldOpen)closeWorld();else openWorld();}return;}
+    // 全体マップを開いている間は Esc で閉じるだけで、移動はしない
+    if(worldOpen){if(e.code==='Escape'){e.preventDefault();closeWorld();}return;}
     if(e.code==='ShiftLeft'||e.code==='ShiftRight'){e.preventDefault();if(!e.repeat&&state==='roam')toggleLock();return;}
     // Ctrl はダッシュの切り替え（押すたびに ON/OFF）
     if(RUN.includes(e.code)){e.preventDefault();if(!e.repeat)setDash(!running);return;}
@@ -931,7 +991,7 @@ function createSenki(host){
     time+=dt;
     if(state==='encounter'&&encounter&&performance.now()>=encounter.until)beginBattle();
     if(fade){fade.t+=dt;fadeEl.style.opacity=String(clamp(fade.t<.35?fade.t/.35:1-(fade.t-.55)/.35,0,1));if(!fade.done&&fade.t>=.4){fade.done=true;fade.mid();}if(fade.t>=.9){fade=null;fadeEl.style.opacity='0';}}
-    if(state==='roam'||state==='encounter')update(dt);
+    if((state==='roam'||state==='encounter')&&!worldOpen)update(dt);
     render();
     if(Math.floor(time)%3===0)writeSave();
     renderOnline();
@@ -951,12 +1011,12 @@ function createSenki(host){
     visible(on){
       if(on===visible)return;visible=on;
       if(on){start().catch(err=>{console.error(err);showMsg('戦記の表示中にエラーが起きました：'+err.message);});}
-      else{keys.clear();unlock();cancelAnimationFrame(raf);raf=0;writeSave();if(state!=='battle')net?.leave();}
+      else{keys.clear();unlock();closeWorld();cancelAnimationFrame(raf);raf=0;writeSave();if(state!=='battle')net?.leave();}
     },
     afterBattle(r){afterBattle(r||{win:false});},
     get state(){return state;},
     // テスト用
-    _debug:{get world(){return world;},player,enemies:()=>enemies,cam,startEncounter,travel:dir=>{const g=world.gates.find(x=>x.dir===dir);if(g)travel(g);},goto:(id,at)=>enterMap(mapById(id),at),remote,net,step:(dt,k=1)=>{for(let i=0;i<k;i++){time+=dt;if(fade){fade.t+=dt;if(!fade.done&&fade.t>=.4){fade.done=true;fade.mid();}if(fade.t>=.9)fade=null;}update(dt);}},get locked(){return locked;},get running(){return running;}},
+    _debug:{get world(){return world;},player,enemies:()=>enemies,cam,startEncounter,travel:dir=>{const g=world.gates.find(x=>x.dir===dir);if(g)travel(g);},goto:(id,at)=>enterMap(mapById(id),at),remote,net,step:(dt,k=1)=>{for(let i=0;i<k;i++){time+=dt;if(fade){fade.t+=dt;if(!fade.done&&fade.t>=.4){fade.done=true;fade.mid();}if(fade.t>=.9)fade=null;}update(dt);}},get locked(){return locked;},get running(){return running;},openWorld,closeWorld,get worldOpen(){return worldOpen;}},
   };
 }
 if(typeof module!=='undefined')module.exports={SenkiCore,buildSenkiWorld};
