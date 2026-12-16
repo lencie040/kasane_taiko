@@ -1751,8 +1751,12 @@ const Lib={sets:[],charts:[],dans:[],excludedSets:new Set(),loadWarn:[],csvWarn:
 const UI=Object.assign({tab:'select',selSet:null,selChart:null,binding:null,touch:matchMedia('(pointer: coarse)').matches||matchMedia('(any-pointer: coarse)').matches,gesture:false,sort:'added',filt:'all'},store.get('kt.ui',{}));UI.contentTab=store.get('kt.contentTab','senki');
 const sealedUnlockKey=c=>'sealed:'+c.uid;
 const isSealedUnlocked=c=>!!Lib.unlocks[sealedUnlockKey(c)];
+// 管理者モードでは、移行元のある封印譜面はすべて通常プレイで選べる（本来まだ遊べないものは記録しない）
+const sealedLockedForPlayer=c=>!c.sealedSource||!isSealedUnlocked(c)||calcPotential()<SealedRoute.minPotentialOf(c.sealedRoute);
+const sealedOpen=c=>isSealedUnlocked(c)||RestrictedSongs.visible;
+const sealedAdminOnly=c=>c.course==='sealed'&&RestrictedSongs.visible&&!!c.sealedSource&&sealedLockedForPlayer(c);
 function isLocked(c){
-  if(c.course==='sealed')return !c.sealedSource||!isSealedUnlocked(c)||calcPotential()<SealedRoute.minPotentialOf(c.sealedRoute);
+  if(c.course==='sealed')return RestrictedSongs.visible?!c.sealedSource:sealedLockedForPlayer(c);
   return c.course==='kasane'&&!S.unlockAll&&!Lib.unlocks[c.uid]&&!Lib.excludedSets.has(c.set);
 }
 
@@ -3020,7 +3024,7 @@ const isLevelSort=()=>UI.sort==='lvAsc'||UI.sort==='lvDesc';
 function highestChartForLevel(charts,range,course){
   let highest=null;
   for(const chart of charts){
-    if(chart.course==='kasane'||(chart.course==='sealed'&&!isSealedUnlocked(chart))||
+    if(chart.course==='kasane'||(chart.course==='sealed'&&!sealedOpen(chart))||
       (course&&chart.course!==course)||!inLevelRange(chart.level,range))continue;
     if(!highest||chart.level>highest.level)highest=chart;
   }
@@ -3290,7 +3294,7 @@ const BASE_COURSES=['easy','normal','hard','oni'];
 const ONI_COURSES=['oni','ura','kasane'];
 function currentSet(){return Lib.sets.find(set=>set.key===UI.selSet&&showSet(set));}
 function chartsForSlot(set,course){
-  return set.charts.filter(c=>c.course===course&&(course!=='sealed'||isSealedUnlocked(c)));
+  return set.charts.filter(c=>c.course===course&&(course!=='sealed'||sealedOpen(c)));
 }
 function chartForSlot(set,course){
   const charts=chartsForSlot(set,course);
@@ -3879,7 +3883,7 @@ function renderDetail(){const d=$('#detail');$('#arcadeMenu').hidden=!!UI.choose
   const hint=el('span',{class:'course-progress',id:'rimProgress','aria-live':'polite'});
   d.append(el('div',{class:'row course-rims'},pickerRimButton(-1,'◀ 左カツ'),hint,pickerRimButton(1,'右カツ ▶'),
     sealed?el('button',{class:'btn',type:'button',onclick:backToSongs},'曲選択へ戻る'):null,
-    S.auto&&autoAllCharts(s).length?el('button',{class:'btn auto-all',type:'button',title:'通常譜面と解禁済みの封印譜面を重ねて、同時にオート演奏します（スコアは記録されません）',onclick:()=>{UI.gesture=true;startAutoAll(s);}},'▶ 全難易度同時再生'):null));
+    S.auto&&autoAllCharts(s).length?el('button',{class:'btn auto-all',type:'button',title:(RestrictedSongs.visible?'通常譜面と封印譜面（管理者モード）':'通常譜面と解禁済みの封印譜面')+'を重ねて、同時にオート演奏します（スコアは記録されません）',onclick:()=>{UI.gesture=true;startAutoAll(s);}},'▶ 全難易度同時再生'):null));
   paintRimProgress();
   if(UI.courseBack&&!sealed){
     if(unlockedSealed)d.append(el('p',{class:'opt-note course-variants'},'左カツ10回で封印譜面を表示。Escで曲選択に戻れます。'));
@@ -4344,7 +4348,7 @@ function applySeal(targets,p){if(!p)return targets;
   return targets;}
 // 通常プレイ後：連打数の記録、獲得判定、経験値、結果カードの作成
 function charAfterPlay(chart,st,clear,res,mul=1){
-  if(res.auto||res.prac||isExcluded(chart.set))return null;
+  if(res.auto||res.prac||isExcluded(chart.set)||sealedAdminOnly(chart))return null;
   Lib.rollBest[chart.uid]=Math.max(Lib.rollBest[chart.uid]||0,st.roll||0);store.set('kt.rollBest',Lib.rollBest);
   evaluateCharacters();
   const c=selectedChar();if(!c)return null;
@@ -4715,7 +4719,7 @@ async function startNormal(chart){if(waitForLibrary())return;ensureAudio();D=nul
 const AUTOALL_STAMP='autoall:';
 function autoAllCharts(set){
   return COURSE_ORDER.filter(course=>course!=='kasane').flatMap(course=>
-    set.charts.filter(c=>c.course===course&&(course!=='sealed'||c.sealedSource&&isSealedUnlocked(c))));
+    set.charts.filter(c=>c.course===course&&(course!=='sealed'||c.sealedSource&&sealedOpen(c))));
 }
 function mergeCharts(set,charts){
   // 本家の1P・2P…のように、難易度ごとに1レーン（row）を割り当てて同時に流す。
@@ -4881,7 +4885,7 @@ function finishSong(){if(!G||G.finished)return;G.finished=true;if(G.sealLife===0
   const res={chart:G.chart,st:G.st,auto:G.auto,win:G.win,prac:G.prac};const alive=()=>G===finishedRun&&!$('#stage').hidden;
   if(G.prac?.weakness){setTimeout(()=>{if(alive())showWeaknessResult(res,finishedRun.targets);},900);return;}
   if(G.prac){const pr=G.prac;if(pr.loop){pr.n=(pr.n||1)+1;setTimeout(()=>{if(alive()&&G&&G.prac===pr)runSong(G.chart,pr);},700);}else setTimeout(()=>{if(alive())showResult(res);},900);return;}
-  if(!isExcluded(G.chart.set)&&!D&&!G.auto&&!G.senki){
+  if(!isExcluded(G.chart.set)&&!sealedAdminOnly(G.chart)&&!D&&!G.auto&&!G.senki){
     const exercise=detectWeakness(G.chart,G.targets,G.st);
     if(exercise)res.weakness={...exercise,targets:G.targets};
   }
@@ -5062,7 +5066,7 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
   const senkiRun=UI.senkiRun?.chart===chart&&!res.prac&&!D?UI.senkiRun:null;
   const recCrown=senkiRun?(c=>(CROWN_RANK[c]||0)>=2?c:null)(crownFor(st,{stats:{chordNotes:st.chordNotes}},st.gauge>=CLEAR[chart.course])):crown;
   if(senkiRun){senkiRun.win=clear&&!res.auto;senkiRun.reported=true;}
-  const excluded=isExcluded(chart.set);
+  const adminSealed=sealedAdminOnly(chart),excluded=isExcluded(chart.set)||adminSealed;
   // ストーリーの曲：ノルマクリアでキオクが戻る。
   let storyNote=null;const storyRun=UI.storyRun?.key===chart.set.key&&!UI.storyRun.boss&&!res.prac&&!D?UI.storyRun:null;
   if(storyRun){
@@ -5086,7 +5090,7 @@ function showResult(res){cancelAnimationFrame(rafId);rafId=0;const{chart,st}=res
       el('div',{class:'res-left'},
         el('div',{class:'stamp '+kind},crown?CROWN[crown]:'クリア失敗'),
         el('div',{class:'score-row'},el('div',{class:'res-score'},scoreEl,el('small',null,'点')),rankBadge(st.score)),
-        excluded?el('div',{class:'best dim'},'失格曲のため記録していません'):res.prac?el('div',{class:'best dim'},`練習モード（×${res.prac.rate}・${fmtTime(res.prac.from)}〜${fmtTime(res.prac.to)}）のため記録していません`):res.auto?el('div',{class:'best dim'},'オート演奏のため記録していません'):newBest?el('div',{class:'best'},`自己ベスト更新（前回 ${fmtNum(prevBest)}）`):el('div',{class:'best dim'},`ベスト ${fmtNum(prevBest)}`),
+        excluded?el('div',{class:'best dim'},adminSealed?'管理者モードで遊んだ未解禁の封印譜面のため記録していません':'失格曲のため記録していません'):res.prac?el('div',{class:'best dim'},`練習モード（×${res.prac.rate}・${fmtTime(res.prac.from)}〜${fmtTime(res.prac.to)}）のため記録していません`):res.auto?el('div',{class:'best dim'},'オート演奏のため記録していません'):newBest?el('div',{class:'best'},`自己ベスト更新（前回 ${fmtNum(prevBest)}）`):el('div',{class:'best dim'},`ベスト ${fmtNum(prevBest)}`),
         charBox,
         potLine,storyNote?el('p',{class:'res-note story-unlock'+(storyRun?.ok?'':' is-miss')},storyNote):null,
         senkiRun?el('p',{class:'res-note senki-note'+(senkiRun.win?'':' is-miss')},senkiRun.win?`撃破！ ${senkiRun.enemy} をたおした（キャラ経験値 ${senkiRun.xpMul}倍）`:res.auto?'オート演奏では撃破になりません':`撃破ならず……（撃破条件 魂ゲージ ${clearLine(chart)/100}%）`):null,
