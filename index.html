@@ -1580,6 +1580,7 @@ body.senki-tab main{max-width:1500px}
         </div>
         <div class="setting"><label for="setMusic">曲の音量</label><div class="inline"><input id="setMusic" type="range" min="0" max="1" step="0.05"><output id="outMusic"></output></div></div>
         <div class="setting"><label for="setSe">太鼓の音量</label><div class="inline"><input id="setSe" type="range" min="0" max="1" step="0.05"><output id="outSe"></output></div></div>
+        <label class="switch"><input type="checkbox" id="setCompleteOnly"> 完成している曲のみ表示（かんたん・ふつう・むずかしい・おにの4譜面がそろった曲だけを曲選択に出す）</label>
       </div>
       <div class="card">
         <h3>タイミング調整</h3>
@@ -1739,7 +1740,7 @@ function starValue(level){
 }
 function levelText(c){if(c.level==null)return c.course==='kasane'?'?':'★?';return c.course==='kasane'?ROMAN[c.level]:'★'+(c.course==='sealed'?c.level.toFixed(1):starValue(c.level));}
 /* ================= 設定・記録 ================= */
-const S=Object.assign({keys:['KeyD','KeyF','KeyJ','KeyK'],skipKeys:['KeyL','KeyS'],speed:1,offset:0,oldestFirst:false,music:.8,se:.7,auto:false,noiseEdit:false,falling:false,sudden:0,laneWidth:100,record:false,balance:true,unlockAll:false,missingGlyphs:false},store.get('kt.settings',{}));
+const S=Object.assign({keys:['KeyD','KeyF','KeyJ','KeyK'],skipKeys:['KeyL','KeyS'],speed:1,offset:0,oldestFirst:false,music:.8,se:.7,auto:false,noiseEdit:false,falling:false,sudden:0,laneWidth:100,record:false,balance:true,unlockAll:false,missingGlyphs:false,completeOnly:true},store.get('kt.settings',{}));
 S.opt=Object.assign({mirror:false,rand:0,hidden:false},S.opt||{});if(!S.fx)S.fx='high';
 const LOWFX=()=>S.fx==='low'||UI.touch||G?.chart.multiRow;
 function saveS(){store.set('kt.settings',S);}
@@ -3214,9 +3215,14 @@ function browseFolders(data){
 }
 function visibleFolders(data){
   if(!data.folders.length||$('#filter').value.trim())return [];
-  const folders=browseFolders(data).filter(f=>f.parent===(UI.folder||''));
+  const all=browseFolders(data),folders=all.filter(f=>f.parent===(UI.folder||''));
   if((UI.folder||'')==='')folders.push({id:UNASSIGNED,name:'未設定'});
-  return folders;
+  if(S.completeOnly===false)return folders;
+  // 「完成している曲のみ表示」のときは、完成曲が1曲もないフォルダ（子フォルダも含めて）を出さない
+  const songs=playableSets().filter(isCompleteSet);
+  const has=(id,seen=new Set())=>{if(seen.has(id))return false;seen.add(id);
+    return songs.some(set=>songInFolder(set,data,id))||all.some(f=>f.parent===id&&has(f.id,seen));};
+  return folders.filter(f=>has(f.id));
 }
 function folderStrip(folder,selected,select){
   return el('li',{class:(folder.back?'is-back-row':'')+(selected?' is-on':'')},el('button',{
@@ -3248,12 +3254,15 @@ function folderAssignmentControl(set){
   return el('details',{class:'folder-assign'},el('summary',null,'曲のジャンル'),form);
 }
 
+// かんたん〜おにの4譜面がそろっている曲（設定「完成している曲のみ表示」で使う）
+const isCompleteSet=set=>BASE_COURSES.every(course=>set.charts.some(c=>c.course===course));
 function playableSets(){
   const sets=Lib.sets.filter(showSet),songs=sets.filter(set=>!set.demo);
   return songs.length?songs:sets;
 }
 function visibleSets(){const q=norm($('#filter').value),f=UI.filt||'all',srt=UI.sort||'added';
   let list=playableSets().filter(s=>!q||norm(s.title+' '+s.artist+' '+s.file+' '+(s.titleAscii||'')).includes(q));
+  if(S.completeOnly!==false)list=list.filter(isCompleteSet);
   if(f==='kasane')list=list.filter(s=>s.charts.some(c=>c.course==='kasane'));
   else if(f==='unclear')list=list.filter(hasUnclear);
   else if(f==='fav')list=list.filter(s=>!isExcluded(s)&&Lib.fav[s.key]);
@@ -4272,7 +4281,7 @@ function renderSettings(){
   $('#setOldestFirst').checked=S.oldestFirst===true;
   $('#setMusic').value=S.music;$('#outMusic').textContent=Math.round(S.music*100)+'%';
   $('#setSe').value=S.se;$('#outSe').textContent=Math.round(S.se*100)+'%';
-  $('#setBalance').checked=S.balance!==false;
+  $('#setBalance').checked=S.balance!==false;$('#setCompleteOnly').checked=S.completeOnly!==false;
   $('#setSudden').value=clamp(Number(S.sudden)||0,0,80);
   $('#outSudden').textContent=$('#setSudden').value+'%';
   $('#setLaneW').value=clamp(Number(S.laneWidth)||100,40,300);
@@ -6308,6 +6317,7 @@ bindRange('#setSudden','sudden');bindRange('#setLaneW','laneWidth');bindRange('#
 bindRange('#setMusic','music',applyGains);bindRange('#setSe','se',applyGains);
 $('#setOldestFirst').addEventListener('change',e=>{S.oldestFirst=e.target.checked;saveS();});
 $('#setBalance').addEventListener('change',e=>{S.balance=e.target.checked;saveS();applyGains();});
+$('#setCompleteOnly').addEventListener('change',e=>{S.completeOnly=e.target.checked;saveS();UI.folderCursor=null;renderSongList();renderDetail();});
 $('#setFalling').addEventListener('change',e=>{S.falling=e.target.value!=='taiko';S.perspective=e.target.value==='perspective';saveS();});
 document.body.classList.toggle('fx-low',S.fx==='low');
 $('#setLowFx').addEventListener('change',e=>{
