@@ -52,6 +52,8 @@ GitHub の Settings → Pages → Source は GitHub Actions に設定してく�
 
 段位道場のデータは `/kasane_taiko/db/api/v1/dans.json` で読めます。ゲームと同じ `dan-dojo.js` で選曲します。
 
+公開サイトの `/kasane_taiko/songs/` は完成曲リストです。かんたん・ふつう・むずかしい・おにの4譜面がそろった曲だけを、難易度・BPM・演奏時間・譜面作者つきで一覧にします（封印譜面は載せません）。データは譜面DBの `db/api/v1/songs.json` を使い、「完成」の判定はゲームの設定「完成している曲のみ表示」と同じです。
+
 - `monthly.period`：対象の年月（日本時間）。`monthly.dans` は段位ごとに `rank`（0＝五級〜18＝達人）、`name`、`rollBpm`（合格に必要な連打の速さ。16分相当のBPM）、`songs`（1〜3曲目。`title`・`version`・`course`・`level`＝★・`notes`・`path`）、`conditions` を持ちます。
 - `conditions` の各項目は `key`（`gauge` 魂ゲージ、`good` 良、`ok` 可、`bad` 不可、`roll` 連打数、`hits` 叩いた数、`tokuryo` 特良）、`op`（`>=` 以上／`<=` 以下）、`red`（合格）、`gold`（金合格）です。`pct` が true なら割合（%）、false なら回数です。
 - `monthly.fixed` はその月に確定した課題曲（段位番号ごとの譜面ID）です。ビルドは公開中の `dans.json` が同じ月ならこれを引き継ぎ、ゲームも今月の課題曲をまだ保存していなければ、これを最初の課題曲として使います。

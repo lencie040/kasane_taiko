@@ -233,6 +233,7 @@ def build(output):
                  'dan-dojo.js', 'story.js', 'training.js', 'senki.js', 'senki-net.js']:
         shutil.copy2(ROOT / name, output / name)
     shutil.copytree(ROOT / 'vendor', output / 'vendor', dirs_exist_ok=True)
+    shutil.copytree(ROOT / 'songs', output / 'songs', dirs_exist_ok=True)
     assets = output / 'content'
     assets.mkdir(exist_ok=True)
     for name in ['fonts', 'characters']:

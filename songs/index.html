@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="重ね太鼓で、かんたん・ふつう・むずかしい・おにの4譜面がそろった完成曲の一覧。">
+  <title>完成曲リスト | 重ね太鼓</title>
+  <link rel="stylesheet" href="songs.css?v=2">
+  <script defer src="songs.js?v=2"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap top">
+      <a class="brand" href="../"><span class="drums" aria-hidden="true"></span>重ね太鼓</a>
+      <nav class="links" aria-label="ほかのページ">
+        <a href="../db/" title="ネタバレを含む公開データベース">譜面DB</a>
+        <a class="back" href="../">ゲームに戻る <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">完成曲リスト</h1>
+        <p>かんたん・ふつう・むずかしい・おにの4譜面がそろった曲の一覧です。</p>
+        <div class="progress" id="progress" hidden>
+          <div class="progress-track" aria-hidden="true"><span id="progress-bar"></span></div>
+          <span id="progress-text"></span>
+        </div>
+      </div>
+      <dl id="totals" class="totals" hidden></dl>
+    </section>
+
+    <div id="filters" class="filters" hidden>
+      <label class="lookup">検索<input id="query" type="search" placeholder="曲名・アーティスト・譜面作者"></label>
+      <label>所属フォルダ<select id="folder"><option value="">すべて</option></select></label>
+      <label>並び順<select id="order">
+        <option value="title">曲名順</option>
+        <option value="artist">アーティスト順</option>
+        <option value="oni-desc">おにが難しい順</option>
+        <option value="oni-asc">おにがやさしい順</option>
+        <option value="bpm">最高BPMが高い順</option>
+        <option value="length">演奏時間が長い順</option>
+      </select></label>
+    </div>
+    <div class="result-toolbar">
+      <p role="status" class="status" id="status">公開データを読み込み中…</p>
+      <button type="button" id="clear-filters" class="quiet" hidden>絞り込みを解除</button>
+    </div>
+    <section id="results" class="song-grid" aria-label="完成曲"></section>
+    <p class="footnote">★はゲーム内の表示と同じです（★5+ は ★5.5〜5.9）。カードを開くと譜面ごとの情報を見られます。封印譜面は載せていません。</p>
+    <noscript>一覧の表示には JavaScript が必要です。</noscript>
+  </main>
+</body>
+</html>

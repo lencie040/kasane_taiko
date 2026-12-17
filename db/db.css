@@ -26,6 +26,7 @@ button,select,summary{cursor:pointer}
 .drums{width:.7rem;height:.7rem;margin-bottom:.66rem;background:#ff887c;border-radius:50%;box-shadow:0 .7rem #72d5d5}
 .top .back{font-size:.875rem;border:1px solid #78617b;border-radius:.5rem;padding:.45rem .7rem}
 .back span{margin-inline-start:.25rem}
+.top-links{display:flex;gap:.5rem}
 main{padding-block:1.7rem 4rem}
 .intro{
   display:flex;justify-content:space-between;align-items:end;gap:1.5rem;
