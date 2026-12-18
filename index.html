@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<link rel="stylesheet" href="editor.css?v=scroll-speed">
+<link rel="stylesheet" href="editor.css?v=lane-jam">
 <style>
 @font-face{
   font-family:"Murecho";
@@ -1664,7 +1664,8 @@ body.senki-tab main{max-width:1500px}
 <script src="weakness.js?v=context"></script>
 <script src="editor-tempo.js"></script>
 <script src="sealed-route.js?v=roll-seal"></script>
-<script src="editor.js?v=roll-seal-both"></script>
+<script src="lane-jam.js?v=2"></script>
+<script src="editor.js?v=lane-jam3"></script>
 <script src="senki-net.js?v=1"></script>
 <script src="senki.js?v=4"></script>
 <script>
@@ -1890,6 +1891,7 @@ async function loadKtz(name,buf,repoPath=null,detached=false){
     if(Object.hasOwn(extra,'manualLevel'))c.manualLevel=extra.manualLevel;
     if(course==='sealed')c.sealedRoute=SealedRoute.parse(extra.sealedRoute);
     if(extra.noise&&typeof extra.noise==='object'&&!Array.isArray(extra.noise))c.archiveNoise=extra.noise;
+    c.jams=LaneJam.parse(extra.jams);
     if(c.stats.trimmed)Lib.loadWarn.push(`${name}: 「${c.meta.version}」で同時押しが ドン2・カッ2 を超える箇所があり、${c.stats.trimmed}個のノーツを外しました`);
     c.set=set;set.charts.push(c);}
   set.charts=set.charts.filter(c=>{
@@ -5751,6 +5753,8 @@ function draw(now){const c=ctx,W=view.W,H=view.H,L=view.L,g=G;if(!L)return;const
     c.globalAlpha=al;rr(c,x-r*.3,yA,r*.6,yB-yA,r*.3);c.fillStyle='#141019';c.fill();
     const cg=c.createLinearGradient(x-r*.18,0,x+r*.18,0);cg.addColorStop(0,tg.judged?'#6c75a0':'#ffe58a');cg.addColorStop(1,tg.judged?'#454d75':'#d99a1c');rr(c,x-r*.17,yA,r*.34,yB-yA,r*.17);c.fillStyle=cg;c.fill();c.globalAlpha=1;
     for(let q=tg.notes.length-1;q>=0;q--){const n=tg.notes[q];drawNote(c,x,ys[q],n.big?r*bigMul:r,n.color,al);drawNoise(c,x,ys[q],n.big?r*bigMul:r,n.noise,al,pn);}}
+  // レーン妨害（見た目だけ。ノーツの上に重ねる）
+  if(g.chart.jams?.length&&!g.chart.multiRow)LaneJam.draw(c,g.chart.jams,{now,jx,right:W,left:L.panelW,top,height:fh,px:sp,segs:g.chart.segs},pn,{low:LOWFX(),reduced:REDUCED});
   // レールとゴーゴーの炎
   c.fillStyle=g.sealLife!=null?'#a3121f':'#d34d43';c.fillRect(0,top-4,W,4);c.fillRect(0,top+fh,W,4);c.fillStyle='#ffd475';c.fillRect(0,top-4,W,1);c.fillRect(0,top+fh+3,W,1);
   if(k>.01&&!REDUCED&&!LOWFX()){drawFlames(top-4,L.panelW,W,pn,k,beat);if(k>.5&&Math.random()<.4)fx.parts.push({x:jx+Math.random()*(W-jx),y:top+fh,vx:(Math.random()-.5)*.03,vy:-(.04+Math.random()*.07),grav:0,t:pn,life:1300,col:Math.random()<.5?'#ffb347':'#ff7a3c',sz:1.4+Math.random()*1.8,ember:true});}

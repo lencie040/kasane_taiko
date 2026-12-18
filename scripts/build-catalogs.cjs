@@ -4,6 +4,7 @@ const {join} = require('node:path');
 const {COURSE_ALIAS, norm, parseOsu, guessCourse, readSealedSides, rollNoiseId, readRollSeals} = require('../beatmap');
 const {estimateKasaneDifficulty,chartRadarScores,validManualLevel} = require('../difficulty');
 const SealedRoute = require('../sealed-route');
+const LaneJam = require('../lane-jam.js');
 const DanDojo = require('../dan-dojo.js');
 
 const archivePath = path => String(path ?? '').normalize('NFC').replace(/\\/g,'/').replace(/^\.\//,'').toLowerCase();
@@ -44,6 +45,7 @@ function readCharts(pack){
     chart.manualLevel = validManualLevel(chart.course,entry.manualLevel);
     chart.level = chart.manualLevel ?? chart.rating.level;
     chart.route = chart.course==='sealed'?SealedRoute.parse(entry.sealedRoute):null;
+    chart.jams = LaneJam.parse(entry.jams);
     charts.push(chart);
   }
   return charts.filter(chart=>{
@@ -69,7 +71,7 @@ function databaseChart(chart){
     notes:stats.notes,don,ka,big,chords:stats.chords,maxLanes:stats.maxLanes,
     rolls:rolls.filter(r=>r.type==='roll').length,balloons:rolls.filter(r=>r.type==='balloon').length,
     sealedNotes:seals.reduce((total,sides)=>total+sides.filter(Boolean).length,0),
-    sealedRolls:rolls.filter(roll=>roll.seals?.length).length,route,
+    sealedRolls:rolls.filter(roll=>roll.seals?.length).length,jams:chart.jams.length,route,
     radar:chartRadarScores(rating)};
 }
 

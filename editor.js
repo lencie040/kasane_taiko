@@ -13,7 +13,7 @@ function createKasaneEditor(game) {
     meta:{ title:'', artist:'', creator:'', version:'おに', course:'oni', file:'' },
     timing:initialTiming(), objects:[], audioFile:null, sourceUid:null, sourceText:'', snap:4, od:5,
     key:'editor:'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)),
-    newDifficulty:false,folders:[],
+    newDifficulty:false,folders:[],jams:[],
   });
   let draft = newDraft(), original = null, buffer = null, wave = null, audioJob = 0, sourceAudio = null;
   let coverJob=0, coverBusy=false, coverPreviewUrl=null;
@@ -23,6 +23,7 @@ function createKasaneEditor(game) {
   let quoted = null, quoteDrag = null;
   let librarySignature='', librarySongs=[], librarySetKey='', libraryChartUid='';
   let ratingFrame=0, estimatedLevel;
+  let jamIndex=0, keyIndex=0, jamDrag=null;
 
   pane.innerHTML = `
     <div class="ed-heading">
@@ -124,6 +125,33 @@ function createKasaneEditor(game) {
       <input id="edSeek" type="range" min="0" max="120000" step="1" value="0" aria-label="曲全体の再生位置">
       <p id="edSelection" class="ed-selection"></p>
     </div>
+    <details class="ed-card ed-jams" id="edJams"><summary>レーン妨害</summary>
+      <p class="ed-note">封印系の赤いノイズで、レーンの一部を見た目だけ覆います。いくつでも置けて、キーフレームごとに位置・大きさ・濃さを変えられます。下のプレビューは今の再生位置の演奏画面です。妨害をドラッグすると動かせ、右端・下端をドラッグすると大きさを変えられます（再生位置にキーがなければ追加します）。</p>
+      <canvas id="edJamPreview" aria-label="レーン妨害のプレビュー。妨害をドラッグして位置と大きさを変えられます"></canvas>
+      <div class="ed-jam-row">
+        <label class="ed-wide">妨害<select id="edJamList"></select></label>
+        <div class="ed-actions"><button id="edJamAdd" class="btn gold" type="button">再生位置に追加</button><button id="edJamCopy" class="btn" type="button">複製</button><button id="edJamRemove" class="btn" type="button">削除</button></div>
+      </div>
+      <div class="ed-fields ed-jam-fields">
+        <label>動き方<select id="edJamMode"><option value="note">ノーツと一緒に流れる</option><option value="lane">レーン上を自由に動く</option></select></label>
+        <label>表示開始 (ms)<input id="edJamFrom" type="number" step="1"></label>
+        <label>表示終了 (ms)<input id="edJamTo" type="number" step="1"></label>
+        <div class="ed-actions"><button id="edJamFromHere" class="btn small" type="button">開始を再生位置に</button><button id="edJamToHere" class="btn small" type="button">終了を再生位置に</button></div>
+      </div>
+      <h4 class="ed-subhead">キーフレーム</h4>
+      <p class="ed-note" id="edJamModeHelp"></p>
+      <label class="ed-wide">キー<select id="edJamKeyList"></select></label>
+      <div class="ed-fields ed-jam-fields">
+        <label>時刻 (ms)<input id="edJamKeyT" type="number" step="1"></label>
+        <label><span id="edJamXLabel">左端</span><input id="edJamKeyX" type="number" step="any"></label>
+        <label><span id="edJamWLabel">長さ</span><input id="edJamKeyW" type="number" step="any" min="0"></label>
+        <label>上端 (%)<input id="edJamKeyY" type="number" step="1"></label>
+        <label>高さ (%)<input id="edJamKeyH" type="number" step="1" min="1"></label>
+        <label>濃さ (%)<input id="edJamKeyA" type="number" step="1" min="0" max="100"></label>
+        <label>前のキーからの動き<select id="edJamKeyEase"><option value="linear">一定の速さ</option><option value="out">はじめ速く</option><option value="in">あと速く</option><option value="inout">なめらか</option><option value="step">瞬間移動</option></select></label>
+      </div>
+      <div class="ed-actions"><button id="edJamKeyAdd" class="btn" type="button">再生位置にキーを追加</button><button id="edJamKeyRemove" class="btn" type="button">キーを削除</button></div>
+    </details>
     <details class="ed-card" id="edQuote"><summary>譜面を引用</summary>
       <div class="ed-quote-source">
         <label class="ed-wide">引用元の曲<select id="edQuoteSet"></select></label>
@@ -174,6 +202,7 @@ function createKasaneEditor(game) {
     <p id="edStatus" role="status" aria-live="polite"></p>`;
   const field = name => pane.querySelector('#ed' + name);
   const canvas = field('Timeline'), ctx = canvas.getContext('2d');
+  const jamCanvas = field('JamPreview'), jamCtx = jamCanvas.getContext('2d');
   const metadata = { Title:'title', Artist:'artist', Creator:'creator', Version:'version', Course:'course', Filename:'file' };
   const ratingParts = [
     ['quantity','物量'], ['technique','技術'], ['rhythm','リズム'],
@@ -239,6 +268,7 @@ function createKasaneEditor(game) {
   const snapshot = () => ({
     objects:draft.objects.map(o=>({...o})),
     timing:draft.timing.map(p=>({...p})),
+    jams:cloneJams(draft.jams),
   });
   function checkpoint() {
     history.push(snapshot());
@@ -249,7 +279,7 @@ function createKasaneEditor(game) {
   function restoreHistory(from,to) {
     if(!from.length)return;
     to.push(snapshot());Object.assign(draft,from.pop());
-    selection.clear();pending=null;timingIndex=0;syncTiming();
+    selection.clear();pending=null;timingIndex=0;syncTiming();syncJams();
     mark();
   }
   const groups = objects => {
@@ -387,7 +417,7 @@ function createKasaneEditor(game) {
     for(const [id,key] of Object.entries(metadata))field(id).value=draft.meta[key];
     field('ManualLevel').value=draft.manualLevel??'';
     field('Snap').value=draft.snap;
-    syncTiming();syncSealed();renderFolderOptions();refresh();
+    syncTiming();syncSealed();syncJams();renderFolderOptions();refresh();
   }
   function syncTiming() {
     const points=reds();
@@ -541,11 +571,19 @@ function createKasaneEditor(game) {
         ctx.fillStyle='#34152d';ctx.fill();ctx.strokeStyle='#ff94bd';ctx.lineWidth=1.5;ctx.stroke();
       }
     }
+    draft.jams.forEach((jam,i)=>{
+      if(jam.to<start||jam.from>start+span)return;
+      const a=toX(Math.max(start,jam.from)),b=toX(Math.min(start+span,jam.to)),y=72+(i%2)*3;
+      ctx.fillStyle=i===jamIndex?'#ff3d66':'#a3253f';ctx.fillRect(a,y,Math.max(2,b-a),3);
+      if(i===jamIndex)for(const key of jam.keys){if(key.t<start||key.t>start+span)continue;const x=toX(key.t);
+        ctx.beginPath();ctx.moveTo(x,y-3);ctx.lineTo(x+3,y+1.5);ctx.lineTo(x,y+6);ctx.lineTo(x-3,y+1.5);ctx.closePath();ctx.fillStyle='#ffd1dc';ctx.fill();}
+    });
     if(pending!=null){ctx.fillStyle='#ffc468';ctx.fillRect(toX(pending.time),lanesTop,2,height-lanesTop-10);}
     ctx.fillStyle='#fff0ff';ctx.fillRect(toX(cursor),18,2,height-28);
     ctx.restore();
     field('Time').value=clock(cursor);
     field('Seek').max=length();field('Seek').value=cursor;
+    drawJamPreview();
   }
   function coordinate(event) {
     const box=canvas.getBoundingClientRect(),g=geometry;
@@ -796,11 +834,13 @@ function createKasaneEditor(game) {
     d.manualLevel=chart.manualLevel;
     if(chart.sealedRoute)d.sealedRoute={...chart.sealedRoute};
     d.objects=chartObjects(chart).map((o,i)=>({...o,id:i+1}));
+    d.jams=cloneJams(chart.jams);
     return d;
   }
   function replaceDraft(value,chart=null) {
     pause();audioJob++;coverJob++;coverBusy=false;
-    draft=value;original=chart;sourceAudio=null;
+    if(!Array.isArray(value.jams))value.jams=[];
+    draft=value;original=chart;sourceAudio=null;jamIndex=0;keyIndex=0;jamDrag=null;
     nextId=value.objects.reduce((max,o)=>Math.max(max,o.id),0)+1;
     cursor=0;start=0;timingIndex=0;selection.clear();pending=null;gesture=null;history=[];future=[];
     dirty=false;estimatedLevel=undefined;
@@ -1166,6 +1206,7 @@ function createKasaneEditor(game) {
       if(game.readRollSeals(roll,seals).length)noise[game.rollNoiseId(roll,i)]=seals;
     });
     chart.archiveNoise=noise;
+    chart.jams=LaneJam.parse(draft.jams);
     chart.course=draft.meta.course==='sealed'?'sealed':chart.stats.chords?'kasane':draft.meta.course;
     if(chart.course==='sealed'&&!preview){
       const route=SealedRoute.parse(draft.sealedRoute),source=sealedSource();
@@ -1269,8 +1310,8 @@ function createKasaneEditor(game) {
       zip.file(archivePath(audioName),bytes);
     }
     zip.file(chartPath,content.text);
-    const charts=siblings.map(c=>({path:c.sourcePath,version:c.meta.version,course:c.course,level:c.level,manualLevel:c.manualLevel,noise:game.noiseData(c),sealedRoute:c.sealedRoute}));
-    const entry={path:chartPath,version:content.chart.meta.version,course:content.course,level:content.level,manualLevel:content.chart.manualLevel,noise:content.noise,sealedRoute:content.chart.sealedRoute};
+    const charts=siblings.map(c=>({path:c.sourcePath,version:c.meta.version,course:c.course,level:c.level,manualLevel:c.manualLevel,noise:game.noiseData(c),sealedRoute:c.sealedRoute,...(c.jams?.length?{jams:c.jams}:{})}));
+    const entry={path:chartPath,version:content.chart.meta.version,course:content.course,level:content.level,manualLevel:content.chart.manualLevel,noise:content.noise,sealedRoute:content.chart.sealedRoute,...(content.chart.jams.length?{jams:content.chart.jams}:{})};
     if(replacing)charts.splice(sourceChart.set.charts.indexOf(sourceChart),0,entry);
     else charts.push(entry);
     zip.file('kasane.json',JSON.stringify({format:1,song,charts}));
@@ -1532,6 +1573,168 @@ function createKasaneEditor(game) {
     }
     if(action){event.preventDefault();if(!event.repeat||key.startsWith('arrow'))action(event);}
   });
+  /* ---------- レーン妨害 ---------- */
+  function cloneJams(list){return (Array.isArray(list)?list:[]).map(j=>({...j,keys:j.keys.map(k=>({...k}))}));}
+  const currentJam=()=>draft.jams[jamIndex]||null;
+  const currentKey=()=>currentJam()?.keys[keyIndex]||null;
+  const jamClamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+  // beatmap.js と同じ速度の区切り（ノーツの流れる速さ）を下書きのタイミング点から作る
+  function draftSegs(){
+    const segs=[];let red=null;
+    for(const p of [...draft.timing].sort((a,b)=>a.time-b.time||(a.inherited-b.inherited))){
+      if(!p.inherited){if(!(p.value>0))continue;red=p;segs.push({time:p.time,bl:p.value,sv:1});}
+      else if(red)segs.push({time:p.time,bl:red.value,sv:jamClamp(-100/p.value,.1,10)});
+    }
+    return segs;
+  }
+  function jamView(){
+    const w=jamCanvas.clientWidth,h=jamCanvas.clientHeight;
+    const lanes=Math.min(4,Math.max(1,...[...groups(draft.objects).values()].map(n=>n.length)));
+    const lh=Math.min(64,(h-30)/lanes),height=lh*lanes,top=16+((h-30)-height)/2,jx=Math.max(64,Math.min(160,w*.13));
+    return {now:cursor,jx,right:w,left:0,top,height,lanes,lh,px:Math.max(w-jx,lh*7.5),segs:draftSegs(),w,h};
+  }
+  function jamHit(view,x,y){
+    const order=[jamIndex,...draft.jams.map((_,i)=>i).filter(i=>i!==jamIndex).reverse()];
+    for(const i of order){
+      const jam=draft.jams[i];if(!jam)continue;
+      const s=LaneJam.stateAt(jam,view.now);if(!s)continue;
+      const r=LaneJam.rectOf(jam,s,view);
+      if(x<r.x-6||x>r.x+r.w+6||y<r.y-6||y>r.y+r.h+6)continue;
+      const kind=Math.abs(x-(r.x+r.w))<9?'w':Math.abs(y-(r.y+r.h))<9?'h':'move';
+      return {index:i,kind,s};
+    }
+    return null;
+  }
+  function drawJamPreview(){
+    if(pane.hidden||!field('Jams').open)return;
+    const width=jamCanvas.clientWidth,height=jamCanvas.clientHeight;
+    if(!width||!height)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    if(jamCanvas.width!==Math.round(width*dpr)||jamCanvas.height!==Math.round(height*dpr)){jamCanvas.width=Math.round(width*dpr);jamCanvas.height=Math.round(height*dpr);}
+    const c=jamCtx,v=jamView(),{top,lh,jx,px,segs}=v,fh=v.height,r=lh*.33,xAt=t=>jx+(t-v.now)*LaneJam.speedAt(segs,t)*px;
+    c.setTransform(dpr,0,0,dpr,0,0);
+    c.fillStyle='#1b162b';c.fillRect(0,0,width,height);
+    c.fillStyle='#2d2b32';c.fillRect(0,top,width,fh);
+    c.fillStyle='rgba(242,236,220,.07)';for(let l=1;l<v.lanes;l++)c.fillRect(0,top+l*lh-.5,width,1);
+    // 小節線
+    const points=reds();c.fillStyle='rgba(242,236,220,.26)';
+    points.forEach((p,i)=>{const end=points[i+1]?.time??length(),step=p.value*p.meter;if(!(step>0))return;
+      for(let t=p.time+Math.max(0,Math.floor((v.now-2000-p.time)/step))*step;t<end;t+=step){const x=xAt(t);if(x>width+2)break;if(x>=0)c.fillRect(x-.75,top,1.5,fh);}});
+    for(let l=0;l<v.lanes;l++){c.beginPath();c.arc(jx,top+lh*(l+.5),r*1.12,0,2*Math.PI);c.strokeStyle='rgba(242,236,220,.5)';c.lineWidth=2;c.stroke();}
+    // ノーツ（重ねノーツは段ごと、単音は上の段）
+    const stacks=groups(draft.objects);
+    for(const o of draft.objects){
+      if(o.type!=='note'){const x1=xAt(o.t),x2=xAt(o.end);if(x2<-20||x1>width+20)continue;const y=top+lh*.5;
+        c.fillStyle=o.type==='roll'?'#f5b84b':'#d88bf0';c.beginPath();c.arc(x1,y,r,0,2*Math.PI);c.fill();if(o.type==='roll')c.fillRect(x1,y-r*.8,Math.max(0,x2-x1),r*1.6);continue;}
+      const x=xAt(o.t);if(x<-30||x>width+30)continue;
+      const n=stacks.get(o.t)?.length||1,y=top+lh*((n>1?o.lane:0)+.5),R=o.big?r*(v.lanes>1?1.18:1.42):r;
+      c.beginPath();c.arc(x,y,R,0,2*Math.PI);c.fillStyle=o.color==='d'?'#ee4a2b':'#3cb2db';c.fill();c.strokeStyle='#f2ecdc';c.lineWidth=2;c.stroke();
+    }
+    LaneJam.draw(c,draft.jams,v,performance.now(),{noFade:true});
+    // 選択中の妨害の枠と、大きさを変えるつまみ
+    const jam=currentJam(),s=jam&&LaneJam.stateAt(jam,v.now);
+    c.font='700 11px system-ui,sans-serif';
+    if(s){const rc=LaneJam.rectOf(jam,s,v);c.save();c.setLineDash([5,4]);c.strokeStyle='#fff6c8';c.lineWidth=1.5;c.strokeRect(rc.x,rc.y,rc.w,rc.h);c.setLineDash([]);
+      c.fillStyle='#fff6c8';c.fillRect(rc.x+rc.w-4,rc.y+rc.h/2-7,8,14);c.fillRect(rc.x+rc.w/2-7,rc.y+rc.h-4,14,8);c.restore();}
+    c.fillStyle='#f3ded2';c.fillText(clock(v.now),6,11);
+    if(jam&&!s){c.fillStyle='#ffb3c4';c.textAlign='right';c.fillText(`選択中の妨害は ${clock(jam.from)}〜${clock(jam.to)} に表示されます`,width-6,11);c.textAlign='left';}
+    else if(!draft.jams.length){c.fillStyle='#cdb8d6';c.textAlign='right';c.fillText('「再生位置に追加」で妨害を置けます',width-6,11);c.textAlign='left';}
+  }
+  function jamChanged(){dirty=true;refresh();syncJams();draw();}
+  function syncJams(){
+    const list=field('JamList');list.options.length=0;
+    jamIndex=jamClamp(jamIndex,0,Math.max(0,draft.jams.length-1));
+    draft.jams.forEach((j,i)=>list.add(opt(i,`${i+1}：${clock(j.from)}〜${clock(j.to)} ・ ${j.mode==='note'?'流れる':'自由に動く'} ・ キー${j.keys.length}個`)));
+    if(!draft.jams.length)list.add(opt(-1,'（まだありません）'));
+    list.selectedIndex=draft.jams.length?jamIndex:0;
+    const jam=currentJam(),note=jam?.mode!=='lane';
+    for(const id of['JamList','JamCopy','JamRemove','JamMode','JamFrom','JamTo','JamFromHere','JamToHere','JamKeyList','JamKeyT','JamKeyX','JamKeyW','JamKeyY','JamKeyH','JamKeyA','JamKeyEase','JamKeyAdd','JamKeyRemove'])field(id).disabled=!jam;
+    field('JamXLabel').textContent=note?'左端の譜面時刻 (ms)':'左端 (%)';
+    field('JamWLabel').textContent=note?'長さ (ms)':'幅 (%)';
+    field('JamModeHelp').textContent=!jam?'':note?'ノーツと一緒に流れます。左端の譜面時刻に合わせた位置を流れ、キーで時刻を変えると流れながら前後に動きます。':'ノーツとは関係なく、レーン上の決まった場所に出ます。判定枠の中心が 0%、レーンの右端が 100% です。';
+    const keys=field('JamKeyList');keys.options.length=0;
+    if(!jam){for(const id of['JamFrom','JamTo','JamKeyT','JamKeyX','JamKeyW','JamKeyY','JamKeyH','JamKeyA'])field(id).value='';return;}
+    keyIndex=jamClamp(keyIndex,0,jam.keys.length-1);
+    jam.keys.forEach((k,i)=>keys.add(opt(i,`${i+1}：${clock(k.t)}`)));keys.selectedIndex=keyIndex;
+    field('JamMode').value=jam.mode;field('JamFrom').value=jam.from;field('JamTo').value=jam.to;
+    const k=currentKey();
+    field('JamKeyT').value=k.t;field('JamKeyX').value=k.x;field('JamKeyW').value=k.w;field('JamKeyY').value=k.y;field('JamKeyH').value=k.h;field('JamKeyA').value=k.a;field('JamKeyEase').value=k.ease;
+    field('JamKeyEase').disabled=keyIndex===0;
+  }
+  // 新しく置いたときの位置：その時刻にレーンの真ん中あたりに見える場所
+  function jamDefaults(mode,t){
+    if(mode!=='note')return {x:40,w:20};
+    const v=jamView(),speed=Math.max(1e-9,LaneJam.speedAt(v.segs,t)*v.px),span=Math.max(100,v.right-v.jx);
+    return {x:Math.round(t+span*.45/speed),w:Math.max(50,Math.round(span*.18/speed))};
+  }
+  // 再生位置のキーを返す（なければ今の値で作る）
+  function keyAtCursor(jam){
+    const t=Math.round(cursor);let i=jam.keys.findIndex(k=>Math.abs(k.t-t)<1);
+    if(i<0){const v=LaneJam.valueAt(jam,t);const key={t,x:+v.x.toFixed(jam.mode==='note'?0:2),w:+v.w.toFixed(jam.mode==='note'?0:2),y:+v.y.toFixed(2),h:+v.h.toFixed(2),a:+v.a.toFixed(1),ease:'linear'};
+      jam.keys.push(key);jam.keys.sort((a,b)=>a.t-b.t);i=jam.keys.indexOf(key);}
+    keyIndex=i;return jam.keys[i];
+  }
+  field('Jams').addEventListener('toggle',drawJamPreview);
+  field('JamList').onchange=()=>{jamIndex=Math.max(0,field('JamList').selectedIndex);keyIndex=0;syncJams();draw();};
+  field('JamAdd').onclick=()=>{
+    checkpoint();const t=Math.round(cursor);
+    draft.jams.push({mode:'note',from:t,to:t+4000,keys:[{t,...jamDefaults('note',t),y:0,h:100,a:100,ease:'linear'}]});
+    jamIndex=draft.jams.length-1;keyIndex=0;jamChanged();
+  };
+  field('JamCopy').onclick=()=>{const jam=currentJam();if(!jam)return;checkpoint();draft.jams.splice(jamIndex+1,0,cloneJams([jam])[0]);jamIndex++;jamChanged();};
+  field('JamRemove').onclick=()=>{if(!currentJam())return;checkpoint();draft.jams.splice(jamIndex,1);keyIndex=0;jamChanged();};
+  field('JamMode').onchange=()=>{const jam=currentJam();if(!jam)return;checkpoint();jam.mode=field('JamMode').value;
+    for(const k of jam.keys)Object.assign(k,jamDefaults(jam.mode,k.t));jamChanged();};
+  const setRange=(from,to)=>{const jam=currentJam();if(!jam)return;
+    if(!(to>from)){say('表示終了は表示開始より後にしてください。',true);syncJams();return;}
+    checkpoint();jam.from=Math.round(from);jam.to=Math.round(to);say('');jamChanged();};
+  field('JamFrom').onchange=()=>setRange(Number(field('JamFrom').value),currentJam()?.to);
+  field('JamTo').onchange=()=>setRange(currentJam()?.from,Number(field('JamTo').value));
+  field('JamFromHere').onclick=()=>setRange(cursor,currentJam()?.to);
+  field('JamToHere').onclick=()=>setRange(currentJam()?.from,cursor);
+  field('JamKeyList').onchange=()=>{keyIndex=field('JamKeyList').selectedIndex;const k=currentKey();syncJams();if(k)seek(k.t,true);};
+  for(const [id,prop] of [['JamKeyT','t'],['JamKeyX','x'],['JamKeyW','w'],['JamKeyY','y'],['JamKeyH','h'],['JamKeyA','a'],['JamKeyEase','ease']]){
+    field(id).onchange=()=>{const jam=currentJam(),key=currentKey();if(!key)return;
+      let value=prop==='ease'?field(id).value:Number(field(id).value);
+      if(prop!=='ease'&&!Number.isFinite(value)){syncJams();return;}
+      if(prop==='w')value=Math.max(jam.mode==='note'?1:.5,value);
+      if(prop==='h')value=Math.max(.5,value);
+      if(prop==='a')value=jamClamp(value,0,100);
+      if(prop==='t')value=Math.round(value);
+      checkpoint();key[prop]=value;
+      if(prop==='t'){jam.keys.sort((a,b)=>a.t-b.t);keyIndex=jam.keys.indexOf(key);}
+      jamChanged();};
+  }
+  field('JamKeyAdd').onclick=()=>{const jam=currentJam();if(!jam)return;checkpoint();keyAtCursor(jam);jamChanged();};
+  field('JamKeyRemove').onclick=()=>{const jam=currentJam();if(!jam)return;
+    if(jam.keys.length<=1){say('最後のキーは消せません。妨害ごと消すときは「削除」を押してください。',true);return;}
+    checkpoint();jam.keys.splice(keyIndex,1);say('');jamChanged();};
+  // プレビュー上のドラッグで、再生位置のキーの位置・大きさを変える
+  const jamPoint=event=>{const box=jamCanvas.getBoundingClientRect();return [event.clientX-box.left,event.clientY-box.top];};
+  jamCanvas.addEventListener('pointerdown',event=>{
+    const view=jamView(),[x,y]=jamPoint(event),hit=jamHit(view,x,y);
+    if(!hit)return;
+    pause();event.preventDefault();jamCanvas.setPointerCapture(event.pointerId);
+    jamIndex=hit.index;checkpoint();const jam=currentJam(),key=keyAtCursor(jam);
+    jamDrag={id:event.pointerId,kind:hit.kind,x,y,key,base:{...key},view,jam};
+    syncJams();draw();
+  });
+  jamCanvas.addEventListener('pointermove',event=>{
+    const [x,y]=jamPoint(event);
+    if(!jamDrag){const hit=jamHit(jamView(),x,y);jamCanvas.style.cursor=!hit?'default':hit.kind==='w'?'ew-resize':hit.kind==='h'?'ns-resize':'move';return;}
+    if(event.pointerId!==jamDrag.id)return;
+    const {view,key,base,jam,kind}=jamDrag,dx=x-jamDrag.x,dy=y-jamDrag.y;
+    const msPerPx=edge=>1/Math.max(1e-9,LaneJam.speedAt(view.segs,edge)*view.px),pctPerPx=100/Math.max(1,view.right-view.jx),yPct=100/view.height;
+    if(kind==='move'){
+      key.x=jam.mode==='note'?Math.round(base.x+dx*msPerPx(base.x)):+(base.x+dx*pctPerPx).toFixed(2);
+      key.y=+(base.y+dy*yPct).toFixed(2);
+    }else if(kind==='w')key.w=jam.mode==='note'?Math.max(1,Math.round(base.w+dx*msPerPx(base.x+base.w))):Math.max(.5,+(base.w+dx*pctPerPx).toFixed(2));
+    else key.h=Math.max(.5,+(base.h+dy*yPct).toFixed(2));
+    syncJams();draw();
+  });
+  const endJamDrag=event=>{if(!jamDrag||event.pointerId!==jamDrag.id)return;jamDrag=null;jamChanged();};
+  jamCanvas.addEventListener('pointerup',endJamDrag);jamCanvas.addEventListener('pointercancel',endJamDrag);
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawJamPreview).observe(jamCanvas);
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(draw).observe(canvas);
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawQuote).observe(quoteCanvas);
   window.addEventListener('resize',draw);

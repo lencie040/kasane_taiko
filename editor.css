@@ -178,3 +178,11 @@
 #edQuoteFrom,#edQuoteTo { width: 92px; }
 .ed-subhead { margin: 16px 0 4px; font-size: 14px; }
 .ed-note { margin: 0 0 6px; font-size: 12px; color: var(--mute); }
+
+/* レーン妨害 */
+#edJamPreview { display: block; width: 100%; height: 150px; margin-block: 8px; border-radius: 7px; background: #1b162b; touch-action: none; }
+.ed-jam-row { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; }
+.ed-jam-row .ed-wide { flex: 1 1 260px; }
+.ed-jam-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ed-jam-fields .ed-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0; }
+@media(max-width:780px) { .ed-jam-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

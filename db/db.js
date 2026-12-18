@@ -49,7 +49,7 @@ function chartStats(chart){
     ['内部定数',constant(chart)],['BPM',bpm(chart.bpm)],['譜面長',time(chart.length)],
     ['ノーツ',fmt(chart.notes)],['ドン',fmt(chart.don)],['カッ',fmt(chart.ka)],
     ['大音符',fmt(chart.big)],['同時押し',fmt(chart.chords)+'箇所'],['封印ノーツ',fmt(chart.sealedNotes)],
-    ['連打',fmt(chart.rolls)],['風船',fmt(chart.balloons)],['最大レーン',fmt(chart.maxLanes)]
+    ['連打',fmt(chart.rolls)],['風船',fmt(chart.balloons)],['最大レーン',fmt(chart.maxLanes)],['レーン妨害',fmt(chart.jams||0)]
   ];
   if(chart.estimatedLevel!==undefined){
     stats.splice(1,0,['設定方法','手動'],['推定レベル',constant({...chart,level:chart.estimatedLevel})]);
