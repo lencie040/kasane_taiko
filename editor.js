@@ -130,7 +130,7 @@ function createKasaneEditor(game) {
       <canvas id="edJamPreview" aria-label="レーン妨害のプレビュー。妨害をドラッグして位置と大きさを変えられます"></canvas>
       <div class="ed-jam-row">
         <label class="ed-wide">妨害<select id="edJamList"></select></label>
-        <div class="ed-actions"><button id="edJamAdd" class="btn gold" type="button">再生位置に追加</button><button id="edJamCopy" class="btn" type="button">複製</button><button id="edJamRemove" class="btn" type="button">削除</button></div>
+        <div class="ed-actions"><button id="edJamAdd" class="btn gold" type="button">再生位置に追加</button><button id="edJamCopy" class="btn" type="button" title="選んだ妨害を、表示開始が再生位置になるように複製します">再生位置に複製</button><button id="edJamRemove" class="btn" type="button">削除</button></div>
       </div>
       <div class="ed-fields ed-jam-fields">
         <label>動き方<select id="edJamMode"><option value="note">ノーツと一緒に流れる</option><option value="lane">レーン上を自由に動く</option></select></label>
@@ -1681,7 +1681,13 @@ function createKasaneEditor(game) {
     draft.jams.push({mode:'note',from:t,to:t+4000,keys:[{t,...jamDefaults('note',t),y:0,h:100,a:100,ease:'linear'}]});
     jamIndex=draft.jams.length-1;keyIndex=0;jamChanged();
   };
-  field('JamCopy').onclick=()=>{const jam=currentJam();if(!jam)return;checkpoint();draft.jams.splice(jamIndex+1,0,cloneJams([jam])[0]);jamIndex++;jamChanged();};
+  // 複製は再生位置に貼り付ける：表示開始が再生位置に来るよう、時刻をまとめてずらす
+  // （流れる型は左端の譜面時刻も同じだけずらし、見え方を保つ）
+  field('JamCopy').onclick=()=>{const jam=currentJam();if(!jam)return;checkpoint();
+    const copy=cloneJams([jam])[0],shift=Math.round(cursor)-copy.from;
+    copy.from+=shift;copy.to+=shift;
+    for(const k of copy.keys){k.t+=shift;if(copy.mode==='note')k.x+=shift;}
+    draft.jams.splice(jamIndex+1,0,copy);jamIndex++;keyIndex=0;jamChanged();};
   field('JamRemove').onclick=()=>{if(!currentJam())return;checkpoint();draft.jams.splice(jamIndex,1);keyIndex=0;jamChanged();};
   field('JamMode').onchange=()=>{const jam=currentJam();if(!jam)return;checkpoint();jam.mode=field('JamMode').value;
     for(const k of jam.keys)Object.assign(k,jamDefaults(jam.mode,k.t));jamChanged();};
