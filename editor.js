@@ -126,7 +126,7 @@ function createKasaneEditor(game) {
       <p id="edSelection" class="ed-selection"></p>
     </div>
     <details class="ed-card ed-jams" id="edJams"><summary>レーン妨害</summary>
-      <p class="ed-note">封印系の赤いノイズで、レーンの一部を見た目だけ覆います。いくつでも置けて、キーフレームごとに位置・大きさ・濃さを変えられます。下のプレビューは今の再生位置の演奏画面です。妨害をドラッグすると動かせ、右端・下端をドラッグすると大きさを変えられます（再生位置にキーがなければ追加します）。</p>
+      <p class="ed-note">封印系の赤いノイズで、レーンの一部を見た目だけ覆います。いくつでも置けて、キーフレームごとに位置・大きさ・濃さを変えられます。下のプレビューは今の再生位置の演奏画面です。妨害をドラッグすると動かせ、右端・下端をドラッグすると大きさを変えられます（再生位置にキーがなければ追加します）。Shift を押しながら動かすと、縦か横のどちらかに固定されます。</p>
       <canvas id="edJamPreview" aria-label="レーン妨害のプレビュー。妨害をドラッグして位置と大きさを変えられます"></canvas>
       <div class="ed-jam-row">
         <label class="ed-wide">妨害<select id="edJamList"></select></label>
@@ -1729,7 +1729,9 @@ function createKasaneEditor(game) {
     const [x,y]=jamPoint(event);
     if(!jamDrag){const hit=jamHit(jamView(),x,y);jamCanvas.style.cursor=!hit?'default':hit.kind==='w'?'ew-resize':hit.kind==='h'?'ns-resize':'move';return;}
     if(event.pointerId!==jamDrag.id)return;
-    const {view,key,base,jam,kind}=jamDrag,dx=x-jamDrag.x,dy=y-jamDrag.y;
+    const {view,key,base,jam,kind}=jamDrag;let dx=x-jamDrag.x,dy=y-jamDrag.y;
+    // Shift を押している間は、動いた量の大きい方向だけに固定する（離せば元の自由な動きに戻る）
+    if(kind==='move'&&event.shiftKey){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0;}
     const msPerPx=edge=>1/Math.max(1e-9,LaneJam.speedAt(view.segs,edge)*view.px),pctPerPx=100/Math.max(1,view.right-view.jx),yPct=100/view.height;
     if(kind==='move'){
       key.x=jam.mode==='note'?Math.round(base.x+dx*msPerPx(base.x)):+(base.x+dx*pctPerPx).toFixed(2);
