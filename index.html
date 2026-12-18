@@ -2477,7 +2477,10 @@ function ensureAudio(){
   SE.don=mk(.3,(t,s,sr)=>{const f=58+95*Math.exp(-t*32);s.ph+=f/sr;return(Math.sin(TAU*s.ph)*Math.exp(-t*12)+(Math.random()*2-1)*Math.exp(-t*90)*.25)*.9;});
   SE.ka=mk(.12,(t,s,sr)=>{s.ph+=2350/sr;s.ph2+=3720/sr;return(Math.sin(TAU*s.ph)*.5+Math.sin(TAU*s.ph2)*.35)*Math.exp(-t*55)+(Math.random()*2-1)*Math.exp(-t*110)*.45;});
   SE.pop=mk(.25,(t)=>(Math.random()*2-1)*Math.exp(-t*25)*.7);
+  loadHitSounds();
   return AC;}
+// ノーツ音（ドン・カッ）は sounds/ の WAV（CC0 素材）を使う。読み込めるまでと失敗時は上の合成音で鳴らす
+function loadHitSounds(){for(const kind of['don','ka'])fetch(`sounds/se_${kind}.wav?v=1`).then(r=>r.ok?r.arrayBuffer():Promise.reject(new Error(r.status))).then(decodeGameAudio).then(buffer=>{SE[kind]=buffer;}).catch(()=>{});}
 function playJingle(kind){if(!AC)return;const t0=AC.currentTime+.05,g=AC.createGain();g.gain.value=.5;g.connect(seGain);
   const N=(f,at,d,type,v)=>{const o=AC.createOscillator(),e=AC.createGain();o.type=type||'triangle';o.frequency.value=f;const s=t0+at;e.gain.setValueAtTime(0,s);e.gain.linearRampToValueAtTime(v||.35,s+.01);e.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(e);e.connect(g);o.start(s);o.stop(s+d+.05);};
   const hz=m=>440*Math.pow(2,(m-69)/12),drum=at=>{const s=AC.createBufferSource();s.buffer=SE.don;const e=AC.createGain();e.gain.value=.9;s.connect(e);e.connect(g);s.start(t0+at);};
