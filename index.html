@@ -4754,7 +4754,9 @@ function mergeCharts(set,charts){
   targets.sort((a,b)=>a.t-b.t||a.row-b.row);rolls.sort((a,b)=>a.t-b.t);
   const bars=[...barMap.values()].sort((a,b)=>a.t-b.t);
   const length=Math.max(...charts.map(c=>c.length)),firstT=Math.min(...charts.map(c=>c.firstT));
-  return {...base,uid:AUTOALL_STAMP+set.key,course:'oni',multiRow:true,rowCourses:charts.map(c=>c.course),targets,rolls,bars,length,firstT,
+  // レーン妨害は難易度ごとの段に、その譜面のスクロール速度で描く
+  const rowJams=charts.map(c=>c.jams?.length?{jams:c.jams,segs:c.segs}:null);
+  return {...base,uid:AUTOALL_STAMP+set.key,course:'oni',multiRow:true,rowCourses:charts.map(c=>c.course),jams:[],rowJams,targets,rolls,bars,length,firstT,
     meta:{...base.meta,version:'全難易度同時'},stats:{notes:targets.length,chords:0,chordNotes:0,maxLanes:charts.length,trimmed:0}};}
 let AUTOALL_FALLING=null;
 async function startAutoAll(set){if(waitForLibrary())return;const q=autoAllCharts(set);if(!q.length)return;ensureAudio();D=null;
@@ -5757,7 +5759,8 @@ function draw(now){const c=ctx,W=view.W,H=view.H,L=view.L,g=G;if(!L)return;const
     const cg=c.createLinearGradient(x-r*.18,0,x+r*.18,0);cg.addColorStop(0,tg.judged?'#6c75a0':'#ffe58a');cg.addColorStop(1,tg.judged?'#454d75':'#d99a1c');rr(c,x-r*.17,yA,r*.34,yB-yA,r*.17);c.fillStyle=cg;c.fill();c.globalAlpha=1;
     for(let q=tg.notes.length-1;q>=0;q--){const n=tg.notes[q];drawNote(c,x,ys[q],n.big?r*bigMul:r,n.color,al);drawNoise(c,x,ys[q],n.big?r*bigMul:r,n.noise,al,pn);}}
   // レーン妨害（見た目だけ。ノーツの上に重ねる）
-  if(g.chart.jams?.length&&!g.chart.multiRow)LaneJam.draw(c,g.chart.jams,{now,jx,right:W,left:L.panelW,top,height:fh,px:sp,segs:g.chart.segs},pn,{low:LOWFX(),reduced:REDUCED});
+  if(g.chart.multiRow)g.chart.rowJams?.forEach((row,i)=>{if(row)LaneJam.draw(c,row.jams,{now,jx,right:W,left:L.panelW,top:top+lh*i,height:lh,px:sp,segs:row.segs},pn,{low:LOWFX(),reduced:REDUCED});});
+  else if(g.chart.jams?.length)LaneJam.draw(c,g.chart.jams,{now,jx,right:W,left:L.panelW,top,height:fh,px:sp,segs:g.chart.segs},pn,{low:LOWFX(),reduced:REDUCED});
   // レールとゴーゴーの炎
   c.fillStyle=g.sealLife!=null?'#a3121f':'#d34d43';c.fillRect(0,top-4,W,4);c.fillRect(0,top+fh,W,4);c.fillStyle='#ffd475';c.fillRect(0,top-4,W,1);c.fillRect(0,top+fh+3,W,1);
   if(k>.01&&!REDUCED&&!LOWFX()){drawFlames(top-4,L.panelW,W,pn,k,beat);if(k>.5&&Math.random()<.4)fx.parts.push({x:jx+Math.random()*(W-jx),y:top+fh,vx:(Math.random()-.5)*.03,vy:-(.04+Math.random()*.07),grav:0,t:pn,life:1300,col:Math.random()<.5?'#ffb347':'#ff7a3c',sz:1.4+Math.random()*1.8,ember:true});}
