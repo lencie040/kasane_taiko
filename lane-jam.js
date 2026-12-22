@@ -90,40 +90,82 @@
     return {x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.abs(x2-x1),h:Math.abs(y2-y1)};
   }
 
-  // 封印ノーツと同じ見た目の赤いノイズで矩形を塗る。pn は描画用の時刻（ms）。
+  // 赤いノイズの見た目。レーン妨害・封印ノーツ・封印連打がすべてこれを使う。pn は描画用の時刻（ms）。
   function paint(c,r,alpha,pn,seed,opts={}){
-    if(alpha<=0||r.w<1||r.h<1)return;
-    const low=!!opts.low,still=!!opts.reduced;
+    if(r.w<1||r.h<1)return;
+    paintShape(c,[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]],alpha,pn,seed,opts);
+  }
+
+  /* 多角形を同じノイズで塗る（points は時計回りの頂点）。
+   * opts = {low, reduced, noShadow（発光を省く）, dots（粒の上限）, edges（ふちの四角の上限）}
+   */
+  function paintShape(c,points,alpha,pn,seed,opts={}){
+    if(alpha<=0||points.length<3)return;
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),bw=Math.max(...xs)-x,bh=Math.max(...ys)-y;
+    if(bw<1||bh<1)return;
+    const low=!!opts.low,still=!!opts.reduced,glow=!low&&!opts.noShadow;
     const tick=still?0:Math.floor(pn/85),frame=still?0:Math.floor(pn/200);
     let s1=(tick+17)*97+seed*131,s2=frame*997+seed*7919;
     const rnd=()=>{s1=(Math.imul(s1,1664525)+1013904223)|0;return(s1>>>0)/4294967296;};
     const rnd2=()=>{s2=(Math.imul(s2,1664525)+1013904223)|0;return(s2>>>0)/4294967296;};
+    const path=()=>{c.beginPath();points.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.closePath();};
     c.save();c.globalAlpha=alpha;
-    c.fillStyle='#0d0006';c.fillRect(r.x,r.y,r.w,r.h);
-    c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
+    path();c.fillStyle='#0d0006';c.fill();
+    c.save();path();c.clip();
     // ノイズの粒
-    const unit=Math.max(6,Math.min(r.h,40)),n=Math.min(low?60:220,Math.ceil(r.w*r.h/(low?260:90)));
-    c.shadowColor='#ff1034';c.shadowBlur=low?0:5;
-    for(let i=0;i<n;i++){const sz=1+rnd()*unit*.09;c.fillStyle=i%4?'#e51029':'#ff8790';c.fillRect(r.x+rnd()*r.w,r.y+rnd()*r.h,sz,sz);}
+    const unit=Math.max(6,Math.min(bh,40)),n=Math.min(opts.dots??(low?60:220),Math.ceil(bw*bh/(low?260:90)));
+    c.shadowColor='#ff1034';c.shadowBlur=glow?5:0;
+    for(let i=0;i<n;i++){const sz=1+rnd()*unit*.09;c.fillStyle=i%4?'#e51029':'#ff8790';c.fillRect(x+rnd()*bw,y+rnd()*bh,sz,sz);}
     // 横に走るグリッチ線
     c.shadowBlur=0;
-    for(let i=0;i<3;i++){if(rnd2()<.45)continue;const yy=r.y+rnd2()*r.h;c.fillStyle=i%2?'rgba(255,60,90,.55)':'rgba(255,150,160,.35)';c.fillRect(r.x,yy,r.w,1+rnd2()*2);}
+    for(let i=0;i<3;i++){if(rnd2()<.45)continue;const yy=y+rnd2()*bh;c.fillStyle=i%2?'rgba(255,60,90,.55)':'rgba(255,150,160,.35)';c.fillRect(x,yy,bw,1+rnd2()*2);}
     c.restore();
     // ふち：がたがたの小さな四角を周りに並べる（200ms ごとに置き直す）
-    c.shadowColor='#ff1744';c.shadowBlur=low?0:6;c.strokeStyle='#ee1741';c.lineWidth=1.5;c.strokeRect(r.x,r.y,r.w,r.h);c.shadowBlur=0;
-    const per=Math.max(4,Math.min(80,Math.round((r.w+r.h)*2/(low?40:24)))),size=Math.max(4,Math.min(12,unit*.22));
+    c.shadowColor='#ff1744';c.shadowBlur=glow?6:0;c.strokeStyle='#ee1741';c.lineWidth=1.5;path();c.stroke();c.shadowBlur=0;
+    const sides=points.map((a,i)=>{const b=points[(i+1)%points.length];return {a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1])};}).filter(side=>side.len>0);
+    const around=sides.reduce((sum,side)=>sum+side.len,0);
+    const per=Math.max(4,Math.min(opts.edges??80,Math.round(around/(low?40:24)))),size=Math.max(4,Math.min(12,unit*.22));
     for(let i=0;i<per;i++){
-      const u=(i+.5+(rnd2()-.5)*.6)/per*2*(r.w+r.h),drift=(rnd2()-.5)*size*.9;
-      let px,py;
-      if(u<r.w){px=r.x+u;py=r.y+drift;}
-      else if(u<r.w+r.h){px=r.x+r.w+drift;py=r.y+u-r.w;}
-      else if(u<2*r.w+r.h){px=r.x+r.w-(u-r.w-r.h);py=r.y+r.h+drift;}
-      else{px=r.x+drift;py=r.y+r.h-(u-2*r.w-r.h);}
+      let u=(i+.5+(rnd2()-.5)*.6)/per*around;const drift=(rnd2()-.5)*size*.9;
+      let k=0;while(k<sides.length-1&&u>=sides[k].len)u-=sides[k++].len;
+      const {a,b,len}=sides[k],dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len;
+      const px=a[0]+dx*u-dy*drift,py=a[1]+dy*u+dx*drift;
       const kind=Math.floor(rnd2()*3),w=kind===0?size*1.8:size,h=kind===1?size*1.8:size;
       c.fillStyle='#24000c';c.fillRect(px-w/2,py-h/2,w,h);
       c.strokeStyle=i%4===0?'#ff5376':'#ff234f';c.lineWidth=1.2;c.strokeRect(px-w/2,py-h/2,w,h);
     }
     c.restore();
+  }
+
+  /* 連打の封印（{from,to,side:'up'|'down'|'both'}）を、つながった範囲ごとに1つの図形へまとめる。
+   * 返り値は [{from,to,steps:[{from,to,up,down}]}]。up / down はその区間で上半分・下半分を覆うか。
+   */
+  function rollBlocks(seals){
+    const cuts=[...new Set(seals.flatMap(s=>[s.from,s.to]))].sort((a,b)=>a-b),blocks=[];
+    for(let i=1;i<cuts.length;i++){
+      const from=cuts[i-1],to=cuts[i],mid=(from+to)/2,over=seals.filter(s=>mid>s.from&&mid<s.to);
+      const up=over.some(s=>s.side!=='down'),down=over.some(s=>s.side!=='up');
+      if(!up&&!down)continue;
+      let block=blocks[blocks.length-1];
+      if(!block||from-block.to>1)blocks.push(block={from,to,steps:[]});
+      const last=block.steps[block.steps.length-1];
+      if(last&&last.up===up&&last.down===down)last.to=to;else block.steps.push({from:last?last.to:from,to,up,down});
+      block.to=to;
+    }
+    return blocks;
+  }
+
+  // rollBlocks の1つを、連打の帯の上の図形（頂点の列）にする。X は時刻→x、start・end は連打の始点・終点（seals と同じ基準の時刻）、R は覆う高さの半分、y は帯の中心。
+  // 連打の始点・終点まで届く封印は、頭の音符や丸い端まで R だけ広げる。
+  function rollShape(block,X,start,end,R,y=0){
+    const first=X(start),last=X(end),over=[],under=[];
+    for(const step of block.steps){
+      let a=X(step.from),b=X(step.to);
+      if(a<=first+1)a=first-R;
+      if(b>=last-1)b=last+R;
+      over.push([a,step.up?y-R:y],[b,step.up?y-R:y]);under.push([a,step.down?y+R:y],[b,step.down?y+R:y]);
+    }
+    return [...over,...under.reverse()];
   }
 
   // 妨害をまとめて描く。left〜right の外と、レーンの上下の外ははみ出さない。
@@ -143,7 +185,7 @@
     return drawn;
   }
 
-  const api={EASES,MODES,parse,valueAt,stateAt,speedAt,rectOf,paint,draw,ease};
+  const api={EASES,MODES,parse,valueAt,stateAt,speedAt,rectOf,paint,paintShape,rollBlocks,rollShape,draw,ease};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.LaneJam=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

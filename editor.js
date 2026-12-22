@@ -1624,11 +1624,15 @@ function createKasaneEditor(game) {
     // ノーツ（重ねノーツは段ごと、単音は上の段）
     const stacks=groups(draft.objects);
     for(const o of draft.objects){
-      if(o.type!=='note'){const x1=xAt(o.t),x2=xAt(o.end);if(x2<-20||x1>width+20)continue;const y=top+lh*.5;
-        c.fillStyle=o.type==='roll'?'#f5b84b':'#d88bf0';c.beginPath();c.arc(x1,y,r,0,2*Math.PI);c.fill();if(o.type==='roll')c.fillRect(x1,y-r*.8,Math.max(0,x2-x1),r*1.6);continue;}
+      if(o.type!=='note'){const x1=xAt(o.t),x2=x1+(o.end-o.t)*LaneJam.speedAt(segs,o.t)*px;if(x2<-20||x1>width+20)continue;const y=top+lh*.5;
+        c.fillStyle=o.type==='roll'?'#f5b84b':'#d88bf0';c.beginPath();c.arc(x1,y,r,0,2*Math.PI);c.fill();if(o.type==='roll'){c.fillRect(x1,y-r*.8,Math.max(0,x2-x1),r*1.6);
+          const speed=LaneJam.speedAt(segs,o.t)*px;
+          for(const block of LaneJam.rollBlocks(rollSeals(o)))LaneJam.paintShape(c,LaneJam.rollShape(block,t=>x1+t*speed,0,o.end-o.t,r*1.1,y),1,performance.now(),Math.round(block.from)+1,{noShadow:true,edges:300});}
+        continue;}
       const x=xAt(o.t);if(x<-30||x>width+30)continue;
       const n=stacks.get(o.t)?.length||1,y=top+lh*((n>1?o.lane:0)+.5),R=o.big?r*(v.lanes>1?1.18:1.42):r;
       c.beginPath();c.arc(x,y,R,0,2*Math.PI);c.fillStyle=o.color==='d'?'#ee4a2b':'#3cb2db';c.fill();c.strokeStyle='#f2ecdc';c.lineWidth=2;c.stroke();
+      if(o.seal)LaneJam.paint(c,{x:o.seal==='left'?x-R*1.1:x,y:y-R*1.1,w:R*1.1,h:R*2.2},1,performance.now(),1,{noShadow:true});
     }
     LaneJam.draw(c,draft.jams,v,performance.now(),{noFade:true});
     // 選択中の妨害の枠と、大きさを変えるつまみ
