@@ -224,6 +224,41 @@ def build_catalogs(output, manifest, folders):
                    input=json.dumps(data, ensure_ascii=False).encode('utf-8'))
 
 
+def build_play(output):
+    """index.html から「あそぶ」ページ（/play/index.html）を作る。
+
+    演奏エンジンも曲も index.html のものを使い、画面だけ play/ の CSS と JS に差し替える。
+    差し込む目印が見つからないときは警告だけ出し、元のサイトの公開は止めない。
+    """
+    html = (output / 'index.html').read_text(encoding='utf-8')
+
+    def asset(name):
+        return f'play/{name}?v={hashlib.sha1((output / "play" / name).read_bytes()).hexdigest()[:10]}'
+
+    head = ('<base href="../">'
+            f'<link rel="stylesheet" href="{asset("play.css")}">'
+            f'<script src="{asset("stage.js")}"></script><script src="{asset("play.js")}"></script>')
+    # play.css は index.html の <style> より後に読ませたいので </head> の直前、<base> は最初の URL より前に置く
+    base, rest = head.split('>', 1)
+    steps = [
+        (r'<html(?=[\s>])', '<html class="kp" lang="ja"'),
+        (r'<head>', '<head>' + base + '>'),
+        (r'<title>[^<]*</title>', '<title>重ね太鼓 あそぶ</title>' + rest),
+    ]
+    for pattern, value in steps:
+        html, found = re.subn(pattern, lambda _: value, html, count=1)
+        if not found:
+            print(f'::warning::あそぶページを作れませんでした（index.html に {pattern} がありません）')
+            return False
+    end = html.rfind('</script>')
+    if end < 0:
+        print('::warning::あそぶページを作れませんでした（index.html に </script> がありません）')
+        return False
+    html = html[:end] + 'installPlayPage();\n' + html[end:]
+    (output / 'play' / 'index.html').write_text(html, encoding='utf-8')
+    return True
+
+
 def build(output):
     if output == ROOT or output == CONTENT or ROOT.is_relative_to(output) or output.is_relative_to(CONTENT):
         raise ValueError('出力先はリポジトリ本体と content/ の外に指定してください')
@@ -235,6 +270,8 @@ def build(output):
     shutil.copytree(ROOT / 'vendor', output / 'vendor', dirs_exist_ok=True)
     shutil.copytree(ROOT / 'songs', output / 'songs', dirs_exist_ok=True)
     shutil.copytree(ROOT / 'sounds', output / 'sounds', dirs_exist_ok=True)
+    shutil.copytree(ROOT / 'play', output / 'play', dirs_exist_ok=True)
+    build_play(output)
     assets = output / 'content'
     assets.mkdir(exist_ok=True)
     for name in ['fonts', 'characters']:
